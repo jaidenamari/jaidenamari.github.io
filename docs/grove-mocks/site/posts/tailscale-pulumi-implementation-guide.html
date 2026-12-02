@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailscale Pulumi Implementation Guide | Spriggan</title>
+<meta name="description" content="Where technology meets nature - cybersecurity insights, code, and forest adventures">
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../grove.css">
+</head>
+<body class="page" data-light="phos">
+<nav class="way"><a href="../index.html#/operations">← the grove</a></nav>
+<article>
+<header>
+  <h1>Tailscale Pulumi Implementation Guide</h1>
+  <p class="about">13 Dec 2025 · 11 min · devops · cybersecurity · tailscale</p>
+</header>
+<h2>Why infrastructure as Code for Tailscale Deployment?</h2>
+<p>You want to automate the deployment of VMs that will automatically join a Tailscale network on first boot. No SSH keys to distribute, no extra exposed ports, no manual server configuration. This guide is meant to walk you through building that with Pulumi, cloud-init, and Digital Ocean.</p>
+<p>Infrastructure as Code (IaC) is a whole bag of worms, but it does offer some distinct advantages when building and deploying software. One of the main reasons I like to use it is to prevent drift between environments. Time and time again I&#39;ve had to figure out why configurations between dev/prod were behaving differently and it would be some policy, or configuration that was manually applied, or a misconfigured vpc. It&#39;s hard to keep track of what engineers are doing at all times. </p>
+<ul>
+<li>Reproducibility - Define infrastructure, deploy it consistently across environments. No manual configuration drift.</li>
+<li>Security by default: Embedding Tailscale into the IaC setup means every VM automatically joins the zero-trust network on first boot. No SSH keys to manage or share, no exposed ports, no additional VPN configuration.</li>
+<li>Rapid scaling: Easy to deploy 5+ of the exact same server with the same settings and configurations, and they automatically show up on the Tailscale network.</li>
+<li>Version Control: The Infrastructure as Code configuration lives in Git. Making it easy to Review changes, rollback mistakes, and have an audit trail for the networking setup. </li>
+<li>Ephemeral Auth: Tailscale auth keys are injected at deplyoment time and used only once. No long-lived creds every get stored on disk.</li>
+</ul>
+<h2>Getting started</h2>
+<p>This implementation uses Pulumi which is a typescript based IaC, with cloud-init to achieve as close to a zero touch Tailscale deployment on pretty much any cloud provider. For this example we are using Digital Ocean, but it is just as easy to do this on any other cloud provider like AWS.</p>
+<p>I&#39;m going to walk you through how to set this up from scratch, so that you have your own version of this repo that you can customize as needed. If you would like you can also check out the version of this that&#39;s been built already.</p>
+<h3>Flow</h3>
+<ol>
+<li>Pulumi reads Tailscale auth key from encrypted configuration</li>
+<li>Cloud-init script generated with embedded Tailscale setup</li>
+<li>VM deployed with cloud-init user data</li>
+<li>On boot, cloud-init installs and configures Tailscale automatically</li>
+<li>VM joins the Tailscale network with specified hostname and settings</li>
+</ol>
+<h3>Security Model</h3>
+<ul>
+<li>No SSH port 22 exposed to internet</li>
+<li>Only Tailscale UDP (41641) and ICMP allowed inbound</li>
+<li>SSH access exclusively through Tailscale network</li>
+<li>Auth keys stored as Pulumi secrets</li>
+<li>No persistent credentials on VMs</li>
+</ul>
+<hr>
+<h2>Prerequisites</h2>
+<ol>
+<li><strong>Tailscale Account</strong> - Sign up at <a href="https://tailscale.com">tailscale.com</a>  </li>
+<li>Github Account (Assume you probably have one)</li>
+<li><strong>Pulumi CLI</strong> - Install from <a href="https://www.pulumi.com/docs/get-started/install/">pulumi.com/docs/get-started/install</a>  </li>
+<li><strong>Node.js</strong> - Version 20 or later  </li>
+<li><strong>Cloud Provider Account</strong> - DigitalOcean</li>
+</ol>
+<h2>Initialize project Directory</h2>
+<h3>Project Structure</h3>
+<pre><code>src/
+├── cloud-init.ts # Generates cloud-init YAML with Tailscale setup
+├── providers/
+│ ├── aws.ts # AWS EC2 implementation (placeholder)
+│ └── digitalocean.ts # DigitalOcean Droplet implementation
+index.ts # Main Pulumi program with provider selection
+</code></pre>
+<pre><code class="language-bash">mkdir tailscale-pulumi &amp;&amp; cd tailscale-pulumi
+mkdir -p src/providers
+</code></pre>
+<h3>Create a package.json</h3>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;tailscale-pulumi&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;main&quot;: &quot;index.ts&quot;,
+  &quot;scripts&quot;: {
+    &quot;deploy&quot;: &quot;pulumi up&quot;,
+    &quot;destroy&quot;: &quot;pulumi destroy&quot;,
+    &quot;preview&quot;: &quot;pulumi preview&quot;
+  },
+  &quot;dependencies&quot;: {
+    &quot;@pulumi/digitalocean&quot;: &quot;^4.0.0&quot;,
+    &quot;@pulumi/pulumi&quot;: &quot;^3.0.0&quot;
+  },
+  &quot;devDependencies&quot;: {
+    &quot;@types/node&quot;: &quot;^20.19.9&quot;,
+    &quot;typescript&quot;: &quot;^5.0.0&quot;
+  }
+}
+</code></pre>
+<p>Run <code>npm install</code> to pull down the required dependencies</p>
+<h3>Minimalist tsconfig</h3>
+<pre><code class="language-json">{
+  &quot;compilerOptions&quot;: {
+    &quot;target&quot;: &quot;ES2020&quot;,
+    &quot;module&quot;: &quot;commonjs&quot;,
+    &quot;moduleResolution&quot;: &quot;node&quot;,
+    &quot;outDir&quot;: &quot;./dist&quot;,
+    &quot;strict&quot;: true,
+    &quot;esModuleInterop&quot;: true
+  },
+  &quot;include&quot;: [&quot;src/**/*&quot;, &quot;*.ts&quot;],
+  &quot;exclude&quot;: [&quot;node_modules&quot;, &quot;dist&quot;]
+}
+</code></pre>
+<p>Nothing fancy here. And heck it probably wont even work because Typescript is glorious like that, but I believe in you.</p>
+<h3>pulumi.yaml</h3>
+<pre><code class="language-yaml">name: tailscale-pulumi
+runtime: nodejs
+description: Automated Tailscale deployment using cloud-init
+template:
+  config:
+    tailscale-pulumi:authkey:
+      description: Tailscale auth key for automatic node registration
+      secret: true
+</code></pre>
+<p>The <code>secret: true</code> flag ensures the auth key is encrypted in the pulumi state file. </p>
+<h3>Building the Cloud Init Script</h3>
+<p>Cloud-init is the secret sauce to this recipe. It&#39;s a standard for VM initializations that all major cloud providers support. I was stumped trying to figure out exactly the best point to inject Tailscale into server set up. But cloud init is the hook I wanted and needed. This can be set up as a more barebones script file, but to cater to the nature of this node project we are writing it in typescript.</p>
+<pre><code class="language-typescript">import * as pulumi from &#39;@pulumi/pulumi&#39;;
+
+export interface TailscaleConfig {
+  authKey: string | pulumi.Input&lt;string&gt;;
+  hostname?: string;
+  acceptRoutes?: boolean;
+  enableSSH?: boolean;
+  tags?: string[];
+}
+
+export function generateCloudInitUserData(config: TailscaleConfig): pulumi.Output&lt;string&gt; {
+  return pulumi.output(config.authKey).apply(authKey =&gt; {
+    // Build Tailscale command-line arguments
+    const hostname = config.hostname ? `--hostname=${config.hostname}` : &#39;&#39;;
+    const acceptRoutes = config.acceptRoutes ? &#39;--accept-routes&#39; : &#39;&#39;;
+    const sshFlag = config.enableSSH ? &#39;--ssh&#39; : &#39;&#39;;
+    const tags = config.tags?.length ? `--advertise-tags=${config.tags.join(&#39;,&#39;)}` : &#39;&#39;;
+    
+    const tailscaleArgs = [hostname, acceptRoutes, sshFlag, tags]
+      .filter(arg =&gt; arg.length &gt; 0)
+      .join(&#39; &#39;);
+
+    return `#cloud-config
+			package_update: true
+			package_upgrade: true
+			
+			packages:
+			  - curl
+			
+			write_files:
+			  - path: /etc/tailscale-setup.sh
+			    permissions: &#39;0755&#39;
+			    content: |
+			      #!/bin/bash
+			      set -euo pipefail
+			      
+			      echo &quot;Installing Tailscale...&quot;
+			      curl -fsSL https://tailscale.com/install.sh | sh
+			      
+			      systemctl enable --now tailscaled
+			      sleep 5
+			      
+			      echo &quot;Connecting to Tailscale network...&quot;
+			      tailscale up --authkey=${authKey} ${tailscaleArgs}
+			      
+			      echo &quot;Tailscale setup complete!&quot;
+			      tailscale status
+			
+			runcmd:
+			  - /etc/tailscale-setup.sh
+			
+			final_message: &quot;Tailscale setup completed. Check &#39;tailscale status&#39;.&quot;
+			`;
+			  });
+}
+</code></pre>
+<h4>What&#39;s happening here:</h4>
+<p>The <code>pulumi.output().apply()</code> pattern is the pulumi way of handling values that might not be available until deployment time. Your auth key gets stored here as a secret, so we will need to unwrap it asyncronously at some point.</p>
+<p>Where generating a cloud-init.yml that:</p>
+<ol>
+<li>Updates system packages (because security)</li>
+<li>Installs curl (need this for tailscale&#39;s installer script)</li>
+<li>Writes a bash script to /etc/tailscale-setup.sh</li>
+<li>executes that script via r<code>uncmd</code></li>
+</ol>
+<p>The bash script does the heavy lifting:</p>
+<ul>
+<li>Downloads and runs Tailscale&#39;s official installer</li>
+<li>Enables and starts the talscaled systemd service</li>
+<li>Connects to the network using taislcale up with the auth key</li>
+<li>the <code>set -euo pipefail</code> means fail fast on errors</li>
+</ul>
+<blockquote>
+<p>note: providing the --ssh flag tells Tailscale to handle SSH connections through its own protocol. This means Tailscale manages authentication and you get things like SSH session recording and access logs.</p>
+</blockquote>
+<h2>Creating Digital Ocean Resources</h2>
+<pre><code class="language-typescript">import * as digitalocean from &#39;@pulumi/digitalocean&#39;;
+import * as pulumi from &#39;@pulumi/pulumi&#39;;
+import { generateCloudInitUserData, TailscaleConfig } from &#39;../cloud-init&#39;;
+
+export interface DigitalOceanVmConfig {
+  tailscale: TailscaleConfig;
+  size?: string;
+  region?: string;
+  monitoring?: boolean;
+}
+
+export function createDigitalOceanDroplet(
+  name: string, 
+  config: DigitalOceanVmConfig
+): digitalocean.Droplet {
+  const ubuntuImage = digitalocean.getImage({
+    slug: &#39;ubuntu-22-04-x64&#39;
+  });
+
+  const userData = generateCloudInitUserData(config.tailscale);
+
+  return new digitalocean.Droplet(name, {
+    image: ubuntuImage.then(img =&gt; img.slug || img.id.toString()),
+    name: name,
+    region: config.region || &#39;sfo3&#39;,
+    size: config.size || &#39;s-1vcpu-1gb&#39;,
+    userData: userData,
+    tags: [&#39;tailscale&#39;, &#39;pulumi-managed&#39;],
+    monitoring: config.monitoring || false,
+    ipv6: true
+  });
+}
+
+export function createTailscaleFirewall(
+  name: string, 
+  dropletIds: pulumi.Input&lt;number&gt;[]
+): digitalocean.Firewall {
+  return new digitalocean.Firewall(`${name}-firewall`, {
+    name: `${name}-tailscale-firewall`,
+    dropletIds: dropletIds,
+    
+    inboundRules: [
+      {
+        protocol: &#39;udp&#39;,
+        portRange: &#39;41641&#39;,
+        sourceAddresses: [&#39;0.0.0.0/0&#39;, &#39;::/0&#39;]
+      },
+      {
+        protocol: &#39;icmp&#39;,
+        sourceAddresses: [&#39;0.0.0.0/0&#39;, &#39;::/0&#39;]
+      }
+    ],
+    
+    outboundRules: [
+      {
+        protocol: &#39;tcp&#39;,
+        portRange: &#39;all&#39;,
+        destinationAddresses: [&#39;0.0.0.0/0&#39;, &#39;::/0&#39;]
+      },
+      {
+        protocol: &#39;udp&#39;,
+        portRange: &#39;all&#39;,
+        destinationAddresses: [&#39;0.0.0.0/0&#39;, &#39;::/0&#39;]
+      },
+      {
+        protocol: &#39;icmp&#39;,
+        destinationAddresses: [&#39;0.0.0.0/0&#39;, &#39;::/0&#39;]
+      }
+    ]
+  });
+}
+</code></pre>
+<h4>What is going on here?</h4>
+<p><code>createDigitalOceanDroplet()</code> assembles a droplet resources:</p>
+<ul>
+<li>Using an ubuntu 22.04 LTS image slug</li>
+<li><code>userData</code> is our cloud-init configuration passed to the VM on boot</li>
+<li>size is specifying the type of droplet</li>
+<li><code>ipv6: true</code> because it&#39;s 2025</li>
+</ul>
+<p><code>createTailscaleFirewall()</code> creates a DigitalOcean firewall with very specific rules:</p>
+<p>Inbound:</p>
+<ul>
+<li>UDP port 414641: Tailscale&#39;s coordination port</li>
+<li>ICMP: For ping and network diagnostics</li>
+</ul>
+<p>Outbound:</p>
+<ul>
+<li>Everything: The BM needs to reach package repos, Tailscale&#39;s control plane, and other Tailscale nodes.</li>
+</ul>
+<p>Notice what is missing from the config...There is no SSH on port 22. The droplet will not be accessible via traditional SSH. You will not need to generate an SSH key for this. This is the security model we are after. </p>
+<h2>Deployment Orchestration</h2>
+<p>The main entry point <code>index.ts</code> ties everything together</p>
+<pre><code class="language-typescript">import * as pulumi from &#39;@pulumi/pulumi&#39;;
+import { 
+  createDigitalOceanDroplet, 
+  createTailscaleFirewall 
+} from &#39;./src/providers/digitalocean&#39;;
+
+const config = new pulumi.Config();
+const tailscaleAuthKey = config.requireSecret(&#39;authkey&#39;);
+const instanceName = &#39;tailscale-vm&#39;;
+
+const droplet = createDigitalOceanDroplet(instanceName, {
+  tailscale: {
+    authKey: tailscaleAuthKey,
+    hostname: instanceName,
+    acceptRoutes: true,
+    enableSSH: true,
+    tags: [&#39;tag:pulumi&#39;]
+  },
+  size: &#39;s-1vcpu-1gb&#39;,
+  region: &#39;sfo3&#39;,
+  monitoring: true
+});
+
+const firewall = createTailscaleFirewall(
+  instanceName, 
+  [droplet.id.apply(id =&gt; parseInt(id, 10))]
+);
+
+export const dropletId = droplet.id;
+export const publicIp = droplet.ipv4Address;
+export const tailscaleHostname = instanceName;
+export const firewallId = firewall.id;
+</code></pre>
+<p><strong>The flow:</strong></p>
+<ol>
+<li>Load Pulumi config and grab the Tailscale auth key (stored as a secret)</li>
+<li>Create the droplet with Tailscale configuration</li>
+<li>Create the firewall and attach it to the droplet</li>
+<li>Export useful values (droplet ID, public IP, etc.)</li>
+</ol>
+<p>The <code>droplet.id.apply(id =&gt; parseInt(id, 10))</code> is another Pulumi pattern. The droplet ID isn&#39;t available until the resource is created, so we use <code>apply()</code> to transform it asynchronously. DigitalOcean&#39;s API returns IDs as strings, but the firewall resource expects integers. We parse it.</p>
+<p>The <code>acceptRoutes: true</code> flag tells this node to accept routes advertised by other Tailscale nodes. Useful if you&#39;re setting up subnet routing later.</p>
+<h2>Configure Tailscale Admin Panel</h2>
+<h3>Generate an Auth Key</h3>
+<ol>
+<li>Navigate to the <a href="https://login.tailscale.com/admin">Tailscale Admin Console</a>  </li>
+<li>Click <strong>Settings</strong> in the left sidebar  </li>
+<li>Select the <strong>Keys</strong> tab  </li>
+<li>Click <strong>Generate auth key</strong>  </li>
+<li>Configure the auth key settings:  <ul>
+<li><strong>Description</strong>: Enter <code>pulumi-deployment</code> or similar  </li>
+<li><strong>Reusable</strong>: Leave <strong>unchecked</strong> (each VM should use the key once)  </li>
+<li><strong>Ephemeral</strong>: Check this if you want VMs to disappear from Tailscale when destroyed  </li>
+<li><strong>Preauthorized</strong>: <strong>Check this</strong> (allows automatic approval without manual intervention)  </li>
+<li><strong>Expiration</strong>: Set to your preference (90 days is common)  </li>
+<li><strong>Tags</strong>: Optionally add tags like <code>tag:pulumi</code> or <code>tag:server</code> for ACL management</li>
+</ul>
+</li>
+<li>Click <strong>Generate key</strong>  </li>
+<li>**Copy the auth key - it looks like <code>tskey-auth-xxxxxxxxxxxxx-yyyyyyyyyyyyyyyy</code>  </li>
+<li>Store this securely - you&#39;ll need it in Step 3</li>
+</ol>
+<h3>Optional: Configure ACLs for Tagged Nodes</h3>
+<p>It is my preference to setup ACL policy to include the tags from the auth key. It&#39;s fairly easy to configure different groups and policies here.</p>
+<p>This would look something like this:</p>
+<pre><code class="language-json">{  
+  &quot;tagOwners&quot;: {
+      &quot;tag:pulumi&quot;: [&quot;autogroup:admin&quot;]  
+  },  
+  &quot;acls&quot;: [    
+	  {      
+		  &quot;action&quot;: &quot;accept&quot;,      
+		  &quot;src&quot;: [&quot;autogroup:admin&quot;],      
+		  &quot;dst&quot;: [&quot;tag:pulumi:*&quot;]    
+	  }  
+  ]
+}  
+</code></pre>
+<p>Don&#39;t forget to click save to apply the ACL changes.</p>
+<h2>Configure Cloud Provider</h2>
+<p>Digital Ocean is how I tested this, but it is simple enough to add this sort of thing to aws. First you need to get an API token from <a href="https://cloud.digitalocean.com/account/api/tokens">cloud.digitalocean.com/account/api/tokens</a>. The instructions generally are along these lines:</p>
+<ol>
+<li><p>Generate a New Token</p>
+</li>
+<li><p>Fill in the required form fields:</p>
+<ul>
+<li>Token Name: Give it a descriptive name (e.g. &quot;pulum-droplet-setup&quot;)</li>
+<li>Expiration: Choose an appropriate expiration time</li>
+</ul>
+</li>
+<li><p>Set Scopes:</p>
+<p> For setting up droplets with firewall permissions, you should select something like:</p>
+<ul>
+<li><strong>droplet:create</strong> + <strong>droplet:read</strong></li>
+<li><strong>firewall:create</strong> + <strong>firewall:read</strong></li>
+<li><strong>firewall:update</strong> + <strong>firewall:read</strong></li>
+<li><strong>project:read</strong> (often required)</li>
+</ul>
+</li>
+<li><p>Store this key securely for the next steps</p>
+</li>
+</ol>
+<blockquote>
+<p>Note: it took me a bit to figure out the scopes and they may change based on how you set up this repo. Don&#39;t be shy to experiment with what you want to add to your droplet our automate in pulumi.</p>
+</blockquote>
+<h2>Initialize Pulumi Stack</h2>
+<p>Now we set the following variables in your pulumi config. One of the handy things is that using the --secret flag will encrypt any secrets added to this so it&#39;s fairly safe to have them committed to the code base.</p>
+<pre><code class="language-bash"># Initialize a new stack
+pulumi stack init dev
+
+# Set provider to DigitalOcean (build this so aws, etc can be added)  
+pulumi config set tailscale-pulumi:provider digitalocean  
+
+# Set your Tailscale auth key
+pulumi config set tailscale-pulumi:authkey tskey-auth-xxxxx --secret
+
+# Set your DigitalOcean API token
+# Generate one at: https://cloud.digitalocean.com/account/api/tokens
+pulumi config set digitalocean:token dop_v1_xxxxx --secret
+</code></pre>
+<h2>Preview Infrastructure</h2>
+<p>Before deploying, preview what Pulumi will create:  </p>
+<pre><code class="language-bash">npm run preview
+</code></pre>
+<p>Pulumi will show you a plan of what it will create. Review it. Make sure nothing looks weird.</p>
+<h2>Deploy Infrastructure</h2>
+<pre><code class="language-bash">npm run deploy
+</code></pre>
+<p>Pulumi will:  </p>
+<ol>
+<li>Create the VM with cloud-init configuration  </li>
+<li>Set up firewall rules (only Tailscale UDP port 41641 and ICMP allowed)  </li>
+<li>On first boot, the VM will automatically:  <ul>
+<li>Install Tailscale  </li>
+<li>Authenticate with your auth key  </li>
+<li>Join your Tailscale network  </li>
+<li>Configure SSH access through Tailscale</li>
+</ul>
+</li>
+</ol>
+<p>The deployment takes 2-3 minutes. Watch for the outputs at the end something like:</p>
+<pre><code class="language-bash">Outputs:  
+    dropletId         : &quot;123456789&quot;    
+    publicIp          : &quot;192.0.2.100&quot;    
+    tailscaleHostname : &quot;tailscale-vm&quot;
+    firewallId        : &quot;abv123&quot;
+</code></pre>
+<h2>Step 7: Verify Tailscale Connection</h2>
+<h3>Check Tailscale Admin Console</h3>
+<ol>
+<li>Go to the <a href="https://login.tailscale.com/admin/machines">Tailscale Machines page</a>  </li>
+<li>Look for your new machine with hostname <code>tailscale-vm</code>  </li>
+<li>It should show as <strong>Connected</strong> with a green indicator  </li>
+<li>Note the Tailscale IP address (usually <code>100.x.x.x</code>)</li>
+</ol>
+<h3>SSH into Your VM via Tailscale</h3>
+<pre><code class="language-bash"># Use the Tailscale hostname or IP  
+ssh root@tailscale-vm  
+  
+# Or use the Tailscale IP directly  
+ssh root@100.x.x.x  
+</code></pre>
+<p><strong>Note</strong>: Traditional SSH on port 22 is NOT exposed to the internet. Access is exclusively through the Tailscale network.  </p>
+<h3>Verify Tailscale Status on the VM</h3>
+<p>Once connected via SSH:  </p>
+<pre><code class="language-bash"># Check Tailscale status  
+sudo tailscale status  
+  
+# View full network status  
+sudo tailscale status --json  
+  
+# Test connectivity to other Tailscale nodes  
+tailscale ping &lt;another-tailscale-device&gt;  
+</code></pre>
+<h2>Congratulations You Now Have a Child...Server</h2>
+<p>What have you created? A reproducible IaC setup that deploys VMs with zero-trust networking baked in. The Infrastrcutre Aas Code can be versioned in Git. You can deploy a hoard of these onto the internet and they will be identical twins. You can also delete things in bulk if needed. </p>
+<p>The security model is worth appreciating. We have no SSH keys to manage, which was the main driver for this. The scenario I kept encountering was working on projects and having people come and go, and trying to remember who had server access and who didn&#39;t this is much easier to manage via an identify provider and Tailscale authentication. Access can then be managed centrally through a Tailscale ACL.</p>
+<h3>Extending this</h3>
+<p>Some ideas for experimentation:</p>
+<ul>
+<li>Buld a different provider like aws and deploy there</li>
+<li>Add multiple droplets in different regions</li>
+<li>Configure subnet routing to access private networks</li>
+<li>Set up Tailscale&#39;s MagicDNS for internal service discovery</li>
+<li>Implement tagging strategies for fine-grained ACL control</li>
+<li>Automate certificate management with Tailscale&#39;s built-in HTTPS support</li>
+</ul>
+<p>The pattern scales. You can adapt this to AWS, GCP, Azure, or any provider with cloud-init support. The cloud-init script remains largely unchanged.</p>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artifact Based Docker Deployments | Spriggan</title>
+<meta name="description" content="Where technology meets nature - cybersecurity insights, code, and forest adventures">
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../grove.css">
+</head>
+<body class="page" data-light="phos">
+<nav class="way"><a href="../index.html#/operations">← the grove</a></nav>
+<article>
+<header>
+  <h1>Artifact Based Docker Deployments</h1>
+  <p class="about">14 Dec 2025 · 10 min · docker · deployment · ci · cd · ci/cd</p>
+</header>
+<h1>Immutable Artifact Deployments</h1>
+<p>Stop building on servers.</p>
+<p>There&#39;s a cleaner way to deploy containerized applications. Instead of pulling code to a server and building it there, wasting cycles and sanity, we build Docker images once in CI/CD and ship immutable artifacts to production.</p>
+<p>This eliminates an entire class of deployment failures. If the build passes in CI, it runs in production because they&#39;re literally the same artifact. No more &quot;it worked in CI but failed on the server during npm install&quot; nightmares at 3am. (I don&#39;t actually stay up that late anymore).</p>
+<p>One of the unique challenges that may come up is the difference between compiling something like a TSed backend, and putting it in a container, versus static code like Angular. We are going to explore what it may require to get an Angular Container shipped. </p>
+<h2>The Core Concept</h2>
+<p>Traditional deployments transfer source code to a server, then build it. This creates problems:</p>
+<ul>
+<li>Server resources consumed by build processes</li>
+<li>Risk of deploying broken code that fails to build in production</li>
+<li>Stale files lingering unless explicitly deleted</li>
+<li>Different build outputs between environments</li>
+</ul>
+<p>The fix: build Docker images in GitHub Actions, push them to a container registry, then pull and run them on the server. One build, deploy anywhere.</p>
+<h2>Architecture Overview</h2>
+<p>Three phases:</p>
+<p><strong>1. Build Phase</strong> (GitHub Actions)</p>
+<ul>
+<li>Compile application into Docker images</li>
+<li>Tag with commit SHA and environment</li>
+<li>Push to GitHub Container Registry (GHCR)</li>
+</ul>
+<p><strong>2. Sync Phase</strong> (GitHub Actions → Server)</p>
+<ul>
+<li>Transfer only deployment manifests via rsync</li>
+<li>Use SSH for secure server access</li>
+<li>Minimal file sync, preserving directory structure</li>
+</ul>
+<p><strong>3. Deploy Phase</strong> (Server)</p>
+<ul>
+<li>Pull pre-built images from registry</li>
+<li>Recreate containers with new images</li>
+<li>Clean up old resources</li>
+</ul>
+<h2>Setting Up the Pipeline</h2>
+<h3>The Reusable Workflow</h3>
+<p>Create <code>.github/workflows/deploy.yml</code>. This is the core deployment logic that multiple environments will call:</p>
+<pre><code class="language-yaml">name: Deployment Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+    secrets:
+      SSH_PRIVATE_KEY:
+        required: true
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      # Log into GHCR using the automatic GITHUB_TOKEN
+      # This token is scoped to the repository and automatically available
+      - name: Log in to GHCR
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      
+      # Build the Docker image and push with two tags:
+      # 1. Commit SHA for immutable reference
+      # 2. Environment-latest for convenience
+      - name: Build and Push Image
+        uses: docker/build-push-action@v4
+        with:
+          context: ./client
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}-client:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}-client:${{ inputs.environment }}-latest
+      
+      # Load SSH private key into the SSH agent
+      # This allows rsync and ssh commands to authenticate
+      - name: Set up SSH
+        uses: webfactory/ssh-agent@v0.5.3
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      
+      # Two-step deployment:
+      # 1. Rsync deployment files to server
+      # 2. SSH in and execute the deploy script
+      - name: Update Server Deployment
+        env:
+          SERVER_LOGIN: ${{ vars.SSH_USER }}@${{ vars.TARGET_SERVER }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+        run: |
+          # Sync only files listed in deploy-manifest.txt
+          # This prevents transferring source code or unnecessary files
+          rsync -avz --files-from=deploy-manifest.txt \
+            -e &quot;ssh -o StrictHostKeyChecking=no&quot; \
+            ./ ${{ env.SERVER_LOGIN }}:${{ env.DEPLOY_DIR }}/
+          
+          # SSH to server and:
+          # 1. Login to GHCR (forwarding the token)
+          # 2. Run deploy.sh with the commit SHA as TAG
+          # 3. Logout for security cleanup
+          ssh -o StrictHostKeyChecking=no ${{ env.SERVER_LOGIN }} &quot;
+            cd ${{ env.DEPLOY_DIR }} &amp;&amp; \
+            echo &#39;${{ secrets.GITHUB_TOKEN }}&#39; | docker login ghcr.io -u ${{ github.actor }} --password-stdin &amp;&amp; \
+            chmod +x deploy.sh &amp;&amp; \
+            TAG=${{ github.sha }} ./deploy.sh &amp;&amp; \
+            docker logout ghcr.io
+          &quot;
+</code></pre>
+<p><code>workflow_call</code> is a pattern that lets us define deployment logic once and reuse it across multiple environments with different triggers. Dev deploys on merge to main, prod deploys on release. This is my preferred style of doing this right now, but there are a gazillion ways to trigger these workflows.</p>
+<p><strong>About GITHUB_TOKEN:</strong> This is automatically available in workflows with read permissions. We need to explicitly grant write permissions for it to push to GHCR.</p>
+<h3>Environment-Specific Triggers</h3>
+<p>Create separate workflow files that call the reusable workflow with different triggers.</p>
+<p><strong>Dev</strong> (<code>.github/workflows/deploy-dev.yml</code>): Deploy on merge to main</p>
+<pre><code class="language-yaml">name: Deploy to Development
+
+# Prevent concurrent deployments to dev
+# If a new push happens while deploying, cancel the old one
+concurrency:
+  group: deploy_dev
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+    # Don&#39;t trigger on documentation changes
+    paths-ignore:
+      - &#39;**/*.md&#39;
+      - &#39;docs/**&#39;
+
+jobs:
+  call-reusable:
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+    secrets:
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+</code></pre>
+<p><strong>Production</strong> (<code>.github/workflows/deploy-prod.yml</code>): Deploy on release</p>
+<pre><code class="language-yaml">name: Deploy to Production
+
+concurrency:
+  group: deploy_prod
+  cancel-in-progress: false  # Don&#39;t cancel prod deployments
+
+on:
+  release:
+    types: [published]  # Triggers when publishing a release in GitHub
+
+jobs:
+  call-reusable:
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+    secrets:
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+</code></pre>
+<p><strong>Why separate triggers?</strong> Dev gets every merge for rapid iteration. Production gets deliberate releases. Same deployment code, different cadence.</p>
+<h2>Containerizing Angular</h2>
+<p>Angular apps compile to static files. Don&#39;t run <code>ng serve</code> in production, it&#39;s a development server and is not properly optimized.</p>
+<p>Multi-stage Dockerfile for Angular:</p>
+<pre><code class="language-dockerfile"># Stage 1: Build the Angular app
+FROM node:20-alpine AS build
+WORKDIR /build
+COPY package*.json ./
+RUN npm ci  # Use ci instead of install for reproducible builds
+COPY . .
+RUN npm run build
+
+# Stage 2: Serve with Caddy
+FROM caddy:alpine
+WORKDIR /app
+# Copy only the built artifacts, not node_modules or source
+COPY --from=build /build/dist/your-app/browser ./www
+EXPOSE 80
+# Caddy&#39;s file-server mode serves static files efficiently
+CMD [&quot;caddy&quot;, &quot;file-server&quot;, &quot;--root&quot;, &quot;/app/www&quot;, &quot;--listen&quot;, &quot;:80&quot;]
+</code></pre>
+<p>The build stage includes Node.js and all dev dependencies. The final stage contains only static files and Caddy, which is much smaller. The build artifacts are immutable; the container is just a delivery mechanism.</p>
+<p>Why the Proxy? The compiled Angular app is just static files. These need to be served over HTTP. By embedding Caddy in the container, we package everything the app needs to run. The outer Caddy proxy (defined in docker-compose) handles SSL and routing, while the inner Caddy simply serves files on port 4200.</p>
+<p>The proxy configuration in <code>proxy/Caddyfile</code></p>
+<pre><code class="language-c">{$DOMAIN} {
+    reverse_proxy client:4200
+}
+</code></pre>
+<h2>Server-Side Configuration</h2>
+<h3>Docker Compose for Deployment</h3>
+<p><code>docker-compose.deploy.yml</code>:</p>
+<pre><code class="language-yaml">services:
+  # Reverse proxy handling SSL and routing
+  proxy:
+    image: caddy:alpine
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile
+    ports:
+      - &quot;80:80&quot;
+      - &quot;443:443&quot;
+    environment:
+      DOMAIN: ${DOMAIN}
+  
+  # The application container
+  # The TAG environment variable is set by deploy.sh
+  client:
+    image: ghcr.io/your-org/your-repo-client:${TAG}
+    expose:
+      - 4200  # Internal only, not published to host
+</code></pre>
+<p>The proxy handles SSL termination and routing. The app container doesn&#39;t know or care about HTTPS. This separation lets us update the app without touching SSL certs, and vice versa.</p>
+<h3>Deployment Script</h3>
+<p>This file is somewhat dynamic and will depend on the setup and dependencies. Typically we run this as a &quot;post deploy&quot; step after the github workflow has almost completed. THe purpose is to pull the images that have been built, recreates them if needed. </p>
+<p><code>deploy.sh</code>:</p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+set -eo pipefail
+
+# Use deploy compose file
+docker compose -f docker-compose.deploy.yml pull
+docker compose -f docker-compose.deploy.yml up -d --force-recreate
+docker system prune -f
+
+echo &quot;Deployment complete&quot;
+</code></pre>
+<ul>
+<li><code>set -eo pipefail</code> will exit immediately if any command fails (<code>-e</code>), and catch failures in piped commands (<code>-o pipefail</code>). This prevents partial deployments.</li>
+<li><code>--force-recreate</code> because sometimes we need to deploy the same image with different environment variables. This ensures containers are rebuilt even if the image hasn&#39;t changed.</li>
+<li><code>docker system prune -f</code> removes all unused containers, networks, and images in one shot. More aggressive than image pruning, but keeps the system clean. The <code>-f</code> flag skips confirmation prompts.</li>
+</ul>
+<blockquote>
+<p>note: it may be necessary to add migration code here, and its reasonable to add a check for environment variables that are required for the deployment workflow. I will often ahve caddy setup on projects and I reload caddy after I recreate and run migrations.</p>
+</blockquote>
+<h3>Deployment Manifest</h3>
+<p><code>deploy-manifest.txt</code> specifies exactly which files rsync transfers:</p>
+<pre><code>docker-compose.deploy.yml
+proxy/Caddyfile
+deploy.sh
+</code></pre>
+<blockquote>
+<p><strong>Why a manifest?</strong> This is specifically for files that don&#39;t get built into images. I prefere a manifest over managing this transfer in the deploy workflow. Without it, rsync transfers everything: source code, node_modules, .git history. This is wasteful and can cause permission issues. The manifest ensures only deployment files reach the server. There may be a better way to handle this that is less manual and touchy, but it works for now.</p>
+</blockquote>
+<h2>Server Setup</h2>
+<p>Prepare the server once:</p>
+<pre><code class="language-bash"># Install Docker (don&#39;t use apt for this, get the latest)
+curl -fsSL https://get.docker.com -o get-docker.sh
+sh get-docker.sh
+
+# Install Docker Compose plugin
+apt install docker-compose-plugin -y
+
+# Create deployment directory
+mkdir -p /opt/deployments
+chown $USER:$USER /opt/deployments
+
+# Add SSH public key for GitHub Actions
+mkdir -p ~/.ssh
+echo &quot;YOUR_PUBLIC_KEY&quot; &gt;&gt; ~/.ssh/authorized_keys
+chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys
+</code></pre>
+<blockquote>
+<p>note: Create a dedicated deploy user instead of using root. Add them to the docker group so they can run docker commands without sudo. This is necessary, but I like to do this in principle out of habit.</p>
+</blockquote>
+<h2>GitHub Configuration</h2>
+<h3>Enable GHCR Write Access</h3>
+<p>Navigate to <strong>Settings → Actions → General → Workflow permissions</strong>:</p>
+<ul>
+<li>Select &quot;Read and write permissions&quot;</li>
+<li>Check &quot;Allow GitHub Actions to create and approve pull requests&quot;</li>
+</ul>
+<p>This grants GITHUB_TOKEN the ability to push images to GHCR. Without this, the workflow can build but not publish.</p>
+<h3>Repository Secretssss</h3>
+<p>Navigate to <strong>Settings → Secrets and variables → Actions → Secrets</strong>:</p>
+<p><strong>SSH_PRIVATE_KEY</strong>:</p>
+<pre><code class="language-bash"># Generate a new SSH key pair specifically for deployments
+ssh-keygen -t ed25519 -C &quot;github-actions-deploy&quot; -f ~/.ssh/deploy_key -N &quot;&quot;
+
+# Copy the private key content (including BEGIN/END lines)
+cat ~/.ssh/deploy_key
+
+# Add the public key to the server&#39;s authorized_keys
+cat ~/.ssh/deploy_key.pub
+</code></pre>
+<p>Paste the entire private key as the secret value. Add the public key to the server&#39;s <code>~/.ssh/authorized_keys</code>.</p>
+<h3>Repository Variables</h3>
+<p>Navigate to <strong>Settings → Secrets and variables → Actions → Variables</strong>:</p>
+<ul>
+<li><code>SSH_USER</code>: Username for SSH connection (e.g., <code>deploy</code>)</li>
+<li><code>TARGET_SERVER</code>: Server IP or domain (e.g., <code>192.168.1.100</code> or <code>app.example.com</code>)</li>
+<li><code>DEPLOY_DIR</code>: Deployment directory path (e.g., <code>/opt/deployments</code>)</li>
+</ul>
+<p><strong>Variables vs Secrets:</strong> Use variables for non-sensitive configuration. They&#39;re visible in workflow logs, making debugging easier. Secrets are masked in logs and should only be used for credentials. I discovered this the hard way when I was trying to figure out why my action was failing and all the lines I was try to read about the server was redacted from the logs.</p>
+<h2>Why This Works</h2>
+<ul>
+<li>Each commit produces exactly one set of images, tagged with the commit SHA, which removes ambiguity.</li>
+<li>Dev, staging, and production run identical images. Configuration differences are handled via environment variables..</li>
+<li>Change one line in docker-compose.deploy.yml or re-run the workflow with a previous commit SHA.</li>
+<li>GitHub Actions runners compile the code. This keeps servers lean and predictable.</li>
+<li>Images are built and scanned in CI before deployment. Servers never see source code, npm tokens, or build secrets.</li>
+</ul>
+<h2>The Deployment Dance</h2>
+<ol>
+<li>Push code to main (or publish a release)</li>
+<li>GitHub Actions builds Docker images</li>
+<li>Images pushed to GHCR with commit SHA tag</li>
+<li>Deployment files synced to server via rsync</li>
+<li>Server pulls images and recreates containers</li>
+<li>Old containers stopped, new ones started</li>
+<li>Old images cleaned up after 24 hours or in post deploy scripts</li>
+</ol>
+<p>If something breaks, the workflow fails before touching production.</p>
+<h2>Future Augmentations</h2>
+<p><strong>Secrets Management</strong>: This example uses basic environment variables. For production, consider dotenvx for encrypted secrets in source control, or use a proper secrets manager.</p>
+<p><strong>Networking</strong>: Replace SSH keys with Tailscale for simplified access management. No key rotation, no exposed SSH ports. [[tailscale-pulumi-implementation-guide]]</p>
+<p><strong>Monitoring</strong>: Add health checks to the deploy script. Poll the service after deployment and automatically rollback if it fails to respond.</p>
+<p><strong>Image Tags</strong>: Use both SHA and environment tags. SHA tags are immutable references to specific versions. Environment tags (like <code>prod-latest</code>) provide convenience but can move.</p>
+<p><strong>Multiple Services</strong>: If there are multiple services (API, worker, frontend), build and push them all in parallel, then deploy them together. GitHub Actions builds make this efficient.</p>
+<h2>The Neon Lit Bottom Line</h2>
+<p>We want to build and test the same artifact between environments. Consistency is key.</p>
+<p>Servers become dumb terminals in the best way. Pull image. Run container. Predictable execution in the server racks humming somewhere dehydrating our planet.</p>
+<p>When the inevitable deployment goes haywire we can simply rollback by changing a single tag. No rebuilds, no SSH sessions with bleary eyes trying to remember which env variable was not added. The commit SHA is the contract here.</p>
+<p>The machine doesn&#39;t care about our anxieties. It runs what we give it. </p>
+
+</article>
+</body>
+</html>

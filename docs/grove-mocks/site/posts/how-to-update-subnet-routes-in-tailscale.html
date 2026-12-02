@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Update Subnet Routes in Tailscale | Spriggan</title>
+<meta name="description" content="Where technology meets nature - cybersecurity insights, code, and forest adventures">
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../grove.css">
+</head>
+<body class="page" data-light="phos">
+<nav class="way"><a href="../index.html#/operations">← the grove</a></nav>
+<article>
+<header>
+  <h1>How to Update Subnet Routes in Tailscale</h1>
+  <p class="about">14 Dec 2025 · 2 min · tailscale · networking</p>
+</header>
+<p>When working with private VPC resources (like an AWS OpenSearch endpoint) you may find that devices on your Tailnet can’t reach them even though they’re connected to the same VPC as the VPN server. The issue is often missing subnet routes.</p>
+<p>This guide walks through how to advertise and approve subnet routes in Tailscale so your devices can access private network resources.</p>
+<p>This example specifically came from me and another engineer troubleshooting our VPN connection to OpenSearch but the concepts more or less would be the same in other instances.</p>
+<h2>1. Identify the Network You Need Access To</h2>
+<p>If you can reach your target resource (e.g., OpenSearch, EC2, etc) <strong>from your VPN server</strong> but <strong>not from your local machine</strong>, the issue is likely subnet routing.</p>
+<p>Example:</p>
+<ul>
+<li>VPN server can <code>curl</code> the OpenSearch endpoint successfully.</li>
+<li>Local machine on the Tailnet cannot.</li>
+</ul>
+<h2>2. Check Your VPC Subnets</h2>
+<p>Determine which CIDR blocks your environment uses.  You&#39;ll have to spelunk around in aws to find these under one of the network config tabs for the resource trying to be accessed.</p>
+<p>For example:</p>
+<ul>
+<li><strong>Production VPC:</strong> <code>10.0.0.0/16</code></li>
+<li><strong>Development VPC:</strong> <code>172.30.0.0/16</code></li>
+<li><strong>VPN VPC:</strong> <code>172.31.0.0/16</code></li>
+</ul>
+<p>You’ll need to advertise these routes from the VPN server so Tailnet clients can reach them.</p>
+<h2>3. Advertise the Required Routes</h2>
+<p>On the VPN server (already connected to your Tailnet), run:</p>
+<pre><code class="language-bash"># For production
+sudo tailscale set --advertise-routes=10.0.0.0/16
+
+# For VPN + Dev combined
+sudo tailscale set --advertise-routes=172.31.0.0/16,172.30.0.0/16
+</code></pre>
+<p>If you try to advertise overlapping routes (e.g., multiple /16s covering similar space), Tailscale may report a conflict, only advertise the specific subnets you need.</p>
+<h2>4. Approve the Routes in the Tailscale Admin Console</h2>
+<p>After advertising, the routes will appear as “pending” until approved.  </p>
+<p>Go to:  </p>
+<p><strong>[Tailscale Admin Console → Machines → Your VPN Server → Routes]</strong></p>
+<p>Approve each route you want other devices on the Tailnet to use.</p>
+<p>Reference: <a href="https://tailscale.com/kb/1019/subnets#add-access-rules-for-the-advertised-subnet-routes">Tailscale Docs – Subnet Routers</a></p>
+<h2>5. Verify Access</h2>
+<p>Once routes are approved:</p>
+<ol>
+<li>Ensure your local machine is connected to the Tailnet.</li>
+<li>Try accessing the resource again</li>
+</ol>
+<pre><code class="language-bash">curl --location --request GET &#39;https://&lt;your-opensearch-endpoint&gt;/profiles/_search&#39; \
+  --header &#39;Content-Type: application/json&#39; \
+  --header &#39;Authorization: Basic &lt;your-auth-key&gt;&#39; \
+  --data &#39;{ &quot;size&quot;: 100, &quot;sort&quot;: [ { &quot;os_created_at&quot;: &quot;desc&quot; } ] }&#39; -vvv
+</code></pre>
+<p>If the routes are set up correctly, your local machine should now connect successfully.</p>
+
+</article>
+</body>
+</html>
