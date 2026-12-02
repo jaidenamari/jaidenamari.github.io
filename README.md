@@ -26,6 +26,8 @@ A cover is shown as a low strip, so a small copy is sent when one exists beside 
 ## Deploy
 
 A push to `main` runs `.github/workflows/deploy.yml`, which builds and publishes `dist/` to GitHub Pages.
+The repository's Pages source is "GitHub Actions", so that workflow is the only thing that publishes. The domain
+(`spriggansecurity.com`) is set in the Pages settings; no `CNAME` file is needed or read.
 
 ## Where things are
 
@@ -35,4 +37,4 @@ A push to `main` runs `.github/workflows/deploy.yml`, which builds and publishes
     site/grove.css   both the wood and the plain pages
     site/kit/        Grove's dot kit and fonts, as vendored (docs/DESIGN.md says from where)
     site/icons/      the birch under the moon, drawn at each size
-    public/          CNAME, and pictures; only pictures a post names are copied to dist/
+    public/          pictures; only pictures a post names are copied to dist/
