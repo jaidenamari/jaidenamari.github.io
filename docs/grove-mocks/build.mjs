@@ -64,13 +64,15 @@ for (const f of readdirSync(POSTS).filter((f) => f.endsWith('.md'))) {
   const tags = [...new Set((data.tags || []).map((t) => String(t).replace(/^#/, '').toLowerCase()))];
   const place = ORDER.find((id) => PLACES.find((p) => p.id === id).tags.some((t) => tags.includes(t))) || 'operations';
   const words = content.split(/\s+/).filter(Boolean).length;
-  things.get(place).push({ id: slug, file: `${slug}.md`, href: `posts/${slug}.html`, title: data.title, date, note: spoken(date),
-    about: `${spoken(date)} · ${Math.max(1, Math.round(words / 220))} min · ${tags.join(' · ')}`, opening: opening(content), html: marked.parse(content) });
+  const when = `${spoken(date)} · ${Math.max(1, Math.round(words / 220))} min`;
+  things.get(place).push({ id: slug, file: `${slug}.md`, href: `posts/${slug}.html`, title: data.title, date, note: spoken(date), when, tags,
+    about: `${when} · ${tags.join(' · ')}`, opening: opening(content), html: marked.parse(content) });
 }
 for (const list of things.values()) list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : 1));
-for (const p of PROJECTS) things.get('projects').push({ id: p.id, file: p.id, href: `projects/${p.id}.html`, title: p.title, note: 'github',
+const low = (list) => list.map((s) => s.toLowerCase());
+for (const p of PROJECTS) things.get('projects').push({ id: p.id, file: p.id, href: `projects/${p.id}.html`, title: p.title, note: 'github', when: 'github', tags: low(p.made),
   about: p.made.join(' · '), opening: p.words, html: `<p>${esc(p.words)}</p>\n<p><a href="${p.url}">${esc(p.url.replace('https://', ''))}</a></p>` });
-things.get('about').push({ id: 'whoami', file: 'whoami', href: 'about.html', title: ABOUT.name, note: '',
+things.get('about').push({ id: 'whoami', file: 'whoami', href: 'about.html', title: ABOUT.name, note: '', when: ABOUT.handle, tags: low(ABOUT.skills),
   about: ABOUT.did, opening: ABOUT.skills.join(' · '),
   html: `<ul class="plain">${ABOUT.skills.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>\n<p>${Object.entries(ABOUT.links).map(([k, v]) => `<a href="${v}">${k}</a>`).join(' · ')}</p>` });
 
@@ -82,6 +84,8 @@ const head = (title, up) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(SITE.about)}">
+<link rel="icon" href="${up}favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="${up}icon.png">
 <link rel="stylesheet" href="${up}kit/fonts.css">
 <link rel="stylesheet" href="${up}grove.css">
 </head>`;
@@ -104,7 +108,7 @@ const index = `${head(SITE.title, '')}
 ${PLACES.map((p) => `<section id="${p.id}" data-tree="${p.tree}" data-light="${p.light}"${p.touch ? ` data-touch="${p.touch}"` : ''}>
   <h2><a href="#${p.id}">${p.id.replace(/-/g, ' ')}</a></h2>
   <ol>
-${things.get(p.id).map((t) => `    <li data-file="${esc(t.file)}" data-note="${esc(t.note)}" data-about="${esc(t.about)}">
+${things.get(p.id).map((t) => `    <li data-file="${esc(t.file)}" data-note="${esc(t.note)}" data-when="${esc(t.when)}" data-tags="${esc(t.tags.join(' '))}">
       <a href="${t.href}">${esc(t.title)}</a>
       <p>${esc(t.opening)}</p>
       <template>${leaf(t)}</template>
@@ -114,20 +118,27 @@ ${things.get(p.id).map((t) => `    <li data-file="${esc(t.file)}" data-note="${e
 </main>
 <div id="wood" aria-hidden="true"></div>
 <div id="reader" role="dialog" aria-modal="true" aria-label="Reading" hidden>
-  <div class="bar"><span id="where"></span><button id="shut" type="button">close</button></div>
-  <div id="page" tabindex="-1"></div>
+  <div id="stack"></div>
+  <div id="surface">
+    <div class="bar"><span id="where"></span><span id="sofar"></span><button id="shut" type="button">close</button></div>
+    <div id="page" tabindex="-1"></div>
+    <div id="rail" aria-hidden="true"></div>
+  </div>
 </div>
+<template id="tty"><div class="tty"><div id="out" role="log"></div>
+<form id="sh" autocomplete="off"><label for="cmd">spriggan:~ $</label><input id="cmd" spellcheck="false" autocapitalize="off"></form></div></template>
 <form id="prompt" hidden autocomplete="off"><label for="line">spriggan $</label><input id="line" spellcheck="false" autocapitalize="off"><output id="guess"></output></form>
 <template id="help"><article>
 <header><h1>Keys</h1><p class="about">this page is a mock</p></header>
 <table>
-<tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>k</kbd> <kbd>j</kbd></td><td>choose: a place, or a thing in a place</td></tr>
-<tr><td><kbd>enter</kbd></td><td>go in, or read</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd> or <kbd>h</kbd> <kbd>l</kbd></td><td>from far off, point at the next node; up close, walk to the next one</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>k</kbd> <kbd>j</kbd></td><td>up close, choose a thing on the tree</td></tr>
+<tr><td><kbd>enter</kbd></td><td>go in, then read</td></tr>
 <tr><td><kbd>esc</kbd></td><td>one step back out</td></tr>
-<tr><td><kbd>←</kbd> <kbd>→</kbd> or <kbd>h</kbd> <kbd>l</kbd></td><td>walk to the next place</td></tr>
-<tr><td><kbd>1</kbd> to <kbd>5</kbd></td><td>straight to a place, in the order on the map</td></tr>
-<tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>while reading, the one before and the one after</td></tr>
-<tr><td><kbd>/</kbd></td><td>type instead: <code>cd building</code>, <code>open tailscale</code>, or any part of a name</td></tr>
+<tr><td><kbd>1</kbd> to <kbd>6</kbd></td><td>straight to a node, counted from the left</td></tr>
+<tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>while reading, the sheet before and the sheet behind</td></tr>
+<tr><td><kbd>t</kbd></td><td>up close, follow a thread to a related thing</td></tr>
+<tr><td><kbd>/</kbd></td><td>type instead: <code>cd building</code>, <code>open tailscale</code>, <code>grep docker</code>, or any part of a name</td></tr>
 <tr><td><kbd>i</kbd></td><td>the plain list, and back</td></tr>
 <tr><td><kbd>?</kbd></td><td>this</td></tr>
 </table>
@@ -156,6 +167,17 @@ if (existsSync(KIT)) {
   copyFileSync(join(KIT, 'moodboard/fonts/LICENSE-Cozette'), join(out, 'kit/LICENSE-Cozette'));
   copyFileSync(join(KIT, 'mock-round-2/fonts.css'), join(out, 'kit/fonts.css'));
 }
+// The site's icon is Grove's birch under the moon (icons/, drawn by the kit at each size for itself):
+// one .ico holding the 32, 64 and 256 pixel drawings, and the largest on its own.
+const pngs = [32, 64, 256].map((n) => readFileSync(join(here, `icons/moon-${n}.png`)));
+const dir = Buffer.alloc(6 + 16 * pngs.length); dir.writeUInt16LE(1, 2); dir.writeUInt16LE(pngs.length, 4);
+let at = dir.length;
+pngs.forEach((png, i) => {
+  const o = 6 + 16 * i, side = png.readUInt32BE(16);
+  dir[o] = dir[o + 1] = side & 255; dir.writeUInt16LE(1, o + 4); dir.writeUInt16LE(32, o + 6); dir.writeUInt32LE(png.length, o + 8); dir.writeUInt32LE(at, o + 12); at += png.length;
+});
+writeFileSync(join(out, 'favicon.ico'), Buffer.concat([dir, ...pngs]));
+copyFileSync(join(here, 'icons/moon-512.png'), join(out, 'icon.png'));
 writeFileSync(join(out, 'index.html'), index);
 for (const p of PLACES) for (const t of things.get(p.id)) writeFileSync(join(out, t.href), page(t, p));
 console.log(PLACES.map((p) => `${p.id} (tree ${p.tree}, ${p.touch || p.light})\n${things.get(p.id).map((t) => `    ${t.file}`).join('\n')}`).join('\n'));

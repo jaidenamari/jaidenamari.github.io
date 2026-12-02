@@ -1,6 +1,6 @@
 # Spriggan as a grove: a mock, and a proposal for a smaller site
 
-Rutile, 2 December 2026; second pass the same day. Branch `grove/mocks`, everything under `docs/grove-mocks/`. Nothing here is deployed and nothing outside this folder is changed.
+Rutile, 2 December 2026; third pass the same day. Branch `grove/mocks`, everything under `docs/grove-mocks/`. Nothing here is deployed and nothing outside this folder is changed.
 
 ## Look at it
 
@@ -8,53 +8,58 @@ Open `docs/grove-mocks/site/index.html` in a browser. It runs from the file; no 
 
 | | |
 |---|---|
-| ![nothing chosen](shots/1-nothing-chosen.png) | ![a place chosen](shots/2-a-place-chosen.png) |
-| Arriving. Nothing is chosen: the pane lists the places, the map at the foot shows the whole row, and the wood is quiet. | `↓` chooses a place. Its tree lights, its row is marked, and the pane says what it holds. |
-| ![inside](shots/3-inside.png) | ![reading](shots/4-reading.png) |
-| `Enter` goes in. The pane is now that tree's listing, in its light. | `Enter` again opens a frame over the grove. The tree stays beside it. |
-| ![alder](shots/5-another-kind-of-tree.png) | ![typing](shots/6-typing.png) |
-| Projects are held by an alder, not a birch. | `/` and you type instead. The line says where it would take you. |
-| ![list](shots/7-plain-list.png) | ![phone](shots/8-phone.png) |
-| `i`, or scripts off: the same places and things as a plain page. | 390 wide. Tap a place, tap a thing; swipe walks. |
+| ![far off](shots/1-far-off.png) | ![a node pointed at](shots/2-a-node-pointed-at.png) |
+| Arriving. You are far off and the whole grove is in sight. Six nodes are named over it; trails run to each from where you stand. | `→` points at a node. It takes a target and its own light; two panes on the ground say what it is and what it holds; its threads to other nodes show. |
+| ![driven in](shots/3-driven-in.png) | ![reading](shots/4-reading.png) |
+| `Enter` drives in. Each thing is a mark on the tree. The chosen one has the target, a pane with its opening, and the things it is tied to. | `Enter` again and a frame grows out of the mark. The other things of the place are sheets behind it; the headings of what you read are a pane in the wood. |
+| ![terminal](shots/5-terminal.png) | ![phone](shots/6-phone.png) |
+| A ring of mushrooms is a node too: a terminal that searches what is written here. | 390 wide. Tap a node to point, tap again to go in; swipe walks. |
+| ![small window](shots/7-small-window.png) | ![list](shots/8-plain-list.png) |
+| 1100 by 640. | `i`, or scripts off: the same places and things as a plain page. |
 
-Keys: `↑` `↓` (or `k` `j`) choose: a place, or a thing in a place. `Enter` goes in, then reads. `Esc` is one step back out. `←` `→` (or `h` `l`) walk to the next place. `1` to `5` go straight to a place. `[` `]` step to the neighbouring thing while reading. `/` types. `i` is the plain list. `?` lists these. A pointer works too: a row in the pane, a tree, a name on the map, or either side of the window.
+Keys. Far off: `←` `→` point at a node, `Enter` drives in, `Esc` lets go. Up close: `↑` `↓` choose a thing, `←` `→` walk to the next node, `Enter` reads, `t` follows the first thread, `Esc` drives back out. Reading: `[` `]` turn to the next sheet, `Esc` closes. Anywhere: `1` to `6` go straight to a node, `/` types, `i` is the plain list, `?` lists these. A pointer works on everything drawn: a tree, a name, a mark, a row in any pane, a sheet behind the frame.
 
-## What changed in the second pass
+## What changed in the third pass
 
-- **The wood is quieter and deeper.** No tree is white-hot at rest. There is a third row between the far one and yours, and whips in front; most trees are cool, and some carry a little pink or gold. Only the place you have chosen is lit, in its own light.
-- **Arriving says what you can do.** With nothing chosen the pane is `spriggan:~ $ ls`: the five places, the site's own line under them, and which keys choose. Before, the page opened already standing inside one place, and nothing said there were others.
-- **Two levels, as a file system has.** `~` holds places; a place holds things. `Enter` always goes one step in and `Esc` always one step out, and the line at the foot says the path.
-- **A map.** Along the foot, the same thirteen trees in small, the places named and numbered under theirs, a mark where you stand and a line for how much of the row the window shows. A name on it is a way to go there.
+- **You start far off.** The first view is the whole grove on one plate with the nodes marked in it, not a list of names along the foot. Pointing at a node is targeting: a ring, a broken ring and cross-hairs on the tree, hairlines out to the panes that speak for it. Going in is a drive: both views turn about the node.
+- **Nodes are in the wood.** A place is a named tree. A thing is a mark at a twig's tip. Things that share a tag are tied by a thread that hangs between their trees. The foot map of round 2 is gone.
+- **The reading surface is plain.** No dots on it or under the words: dark, slightly see-through, DM Sans. Everything round it is in dots.
+- **Frames are layered.** The frame grows out of the mark it belongs to and keeps a sheet of light back to it. Behind it stand the place's other things as sheets with their names on the edge; a click or `]` brings one forward. A rail down the side has a tick per heading and a mark for how far down you are. In the wood beside it, `TRACE` says the way back and `OUTLINE` lists the headings, the current one lit, each a way to jump.
+- **Mushrooms.** Small tufts at the feet of trees and across the ground far off, and one fairy ring that is a node.
+- **A terminal that does something.** The ring opens a shell. `grep docker` searches the text of every post and answers with the files, the lines and a count, each a link; `ls`, `tags`, `tags docker`, `moon`, `cd`, `open`, `help`, `clear`. Typing `/grep …` at the foot from anywhere goes there and runs it.
+- **The icon** is Grove's single birch under the moon, drawn by the kit at 32, 64, 256 and 512 pixels, each for itself (`icons/`); `favicon.ico` is packed from the first three by the build.
+
+Kept from the second pass: the wood is quiet and only what you point at is lit; `Enter` is one step in and `Esc` one step out; the address says where you stand; the real list underneath.
 
 ## What the mock decides
 
-**The grove is planted on its own.** `STAND` in `site/grove.js` is thirteen trees along the row you walk, with alders and a far row behind them. It is not counted from the posts. Writing more does not add a tree; planting a tree is a separate act, and the table can grow or change kinds when the grove should.
+**The grove is planted on its own.** `STAND` in `site/grove.js` is thirteen trees, with alders and a far row behind them. It is not counted from the posts. Writing more does not add a tree; planting a tree is a separate act.
 
-**A place is a tree, and things are assigned to places.** `PLACES` in `build.mjs` says which tree each place is and what goes to it. Today that is five places: three hold the eight posts by what they are about, one holds the two projects, one holds the about card. A place with a single thing is allowed, so "one post, one tree" is the same table with more rows.
+**A node is a place in the wood, and things are assigned to places.** `PLACES` in `build.mjs` says which tree each place is and what goes to it. Today: three places hold the eight posts by what they are about, one holds the two projects, one holds the about card. The sixth node, the ring, is not a tree and holds no writing.
 
-**A kind of place can be a kind of tree.** The projects are on an alder with gold catkins; writing is on birches. The planting table carries the kind, so a later sort of node (a talk, a tool, a photograph, a guestbook) can have its own tree without touching the walking.
+**A kind of place can be a kind of thing in the wood.** Projects are on an alder with gold catkins, writing on birches, the terminal in a ring of mushrooms. A later sort of node (a talk, a photograph, a guestbook) can have its own without touching the walking.
 
-**The terminal is a listing, at both levels.** At `~` it shows `spriggan:~ $ ls` and the places. In a place it shows `spriggan:~/place $ ls`, the files, and the chosen one's title and opening. It is drawn in dots on the canvas, and inside a place it takes that place's light.
+**Two distances.** Far off, one plate holds everything and nothing scrolls. Up close is a strip you walk along. The close strip is planted after the far view is on screen, or at once if the address starts inside a place.
 
-**Reading happens in a frame over the grove.** The frame is ordinary HTML, so text selects, links work and a screen reader reads it. It unrolls from the top edge, takes the tree's light, and a sheet of light joins it to the tree. On a narrow window it takes the whole window and has a close control.
+**Threads come from tags.** Two things that share a tag are tied. Nothing is written by hand for it.
 
-**Typing is a third way in, not a second site.** `cd building`, `open tailscale`, or part of any name. The wood answers by walking there or opening the thing. There is no scrollback and no separate terminal screen.
+**Reading happens in a frame over the grove.** The frame is ordinary HTML, so text selects, links work and a screen reader reads it. On a narrow window it takes the whole window and has a close control.
 
-**The list underneath is the truth.** The page is a real list of places and links. The wood is a view over it: walking moves keyboard focus along the real links, so Tab, Enter and a screen reader work without extra wiring. With scripts off you get the list, and every thing has a page of its own (`site/posts/*.html`).
+**The list underneath is the truth.** The page is a real list of places and links. The wood is a view over it: pointing moves keyboard focus along the real links, so Tab, Enter and a screen reader work without extra wiring. With scripts off you get the list, and every thing has a page of its own (`site/posts/*.html`).
 
-**The address says where you stand.** `#/` is the grove, `#/building` is inside a place, `#/building/github-pages-revamp-plan` is a thing open. Back is one step out, the same as `Esc`. A link to a thing opens the grove at its tree with the frame open.
+**The address says where you stand.** `#/` is far off, `#/building` is up close at a node, `#/building/github-pages-revamp-plan` is a thing open, `#/terminal/sh` is the shell. Back is one step out, the same as `Esc`.
 
-## The stack today, measured
+## The stack, kept small on purpose
 
 From `main` at `c6b07f9`:
 
 | | today | the mock |
 |---|---|---|
 | dependencies | 60, and 11 for development | 2, at build time only (`marked`, `gray-matter`) |
-| source | 9,623 lines in 95 files under `src/` | 732 lines in 3 files, and the dot kit (4 files, 103 KB) |
-| script sent to a reader | one bundle of 2,569,808 bytes | 135 KB in five plain files |
+| source | 9,623 lines in 95 files under `src/` | 1,022 lines in 3 files, and the dot kit (4 files, 103 KB) |
+| script sent to a reader | one bundle of 2,569,808 bytes | 156 KB in five plain files, unminified |
 | the page as served | 1,462 bytes with no content in it | the list of places and things, as HTML |
-| build | `build-posts.js`, `tsc`, Vite, Tailwind | one Node script of 161 lines |
+| build | `build-posts.js`, `tsc`, Vite, Tailwind | one Node script of 183 lines |
 | drawing | three.js (WebGL) | 2D canvas, painted once and slid |
 
 Of the 60 dependencies, 27 are Radix packages; others include react-hook-form, recharts, embla-carousel, react-day-picker, input-otp and zod. I did not check which of them any page uses.
@@ -66,13 +71,13 @@ The served page having no content is the part that costs most: with scripts off,
 1. Keep `content/posts/*.md` exactly as they are. They are the site.
 2. Replace the React app with generated static pages: the grove page, a page per thing, a feed, a 404. One build script, two dependencies, no framework and no bundler.
 3. The grove page ships one stylesheet, one script and the dot kit. No WebGL.
-4. In the real build the frame fetches a thing's page when it is opened. The mock embeds every post in the front page so that it runs from a file; that is why its `index.html` is 111 KB.
+4. In the real build the frame fetches a thing's page when it is opened, and `grep` fetches one small index of the text. The mock embeds every post in the front page so that it runs from a file; that is why its `index.html` is 112 KB.
 5. Deploy stays GitHub Pages. `deploy.yml` loses the pnpm steps and runs the one script.
 
 ## What this would drop, to be decided and not assumed
 
 - The 3D home page.
-- The xterm terminal and its commands. `ls`, `cd`, `cat` and `open` have an answer in the mock; `tree`, `neofetch`, `fortune`, `whoami`, `date`, `echo` and `goto` do not.
+- The xterm terminal. The ring's shell answers `ls`, `cd`, `open`, `grep`, `tags`, `moon`, `help` and `clear`; `tree`, `neofetch`, `fortune`, `whoami`, `date`, `echo` and `goto` have no answer in it.
 - The Spore ID card as an animated card. The mock shows its words plainly.
 - Cover images. Each post names one in its front matter; the mock does not show them.
 - Syntax colouring in code blocks. Today's site has it (`react-syntax-highlighter`); the mock has plain code in Cozette.
@@ -81,16 +86,18 @@ The served page having no content is the part that costs most: with scripts off,
 ## Questions the mock raises
 
 - The place names (`operations`, `building`, `the woods`) are mine, made from the posts' tags. They are placeholders.
-- Folders or single trees: should a tree hold several things, as here, or should each post have a tree of its own in a larger grove?
-- Trees that are not places are passed without stopping. Should they be somewhere you can stand, with nothing or with something small?
-- Does the typed line want to grow into the full terminal, or stay a quick way to move?
+- What is the terminal for? Here it is search, because that is something a reader of a blog can use. It could also be the place for things that are not posts.
+- Should the wood be alive? The moon already keeps its real phase. Candidates that cost little: the hour of the day in the sky, a season, weather, a mushroom that appears for a week after each new post. None is built.
+- Are threads by shared tag the right ties, or should a post name what it leads to?
+- Trees that are not nodes are passed without stopping. Should they be somewhere you can stand?
 
 ## Not checked
 
-- Only headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844. No Safari, no Firefox, no real phone, no screen reader.
-- Drawing the wood took about 1.0 s in that browser at 1440 by 900 (0.8 s before the extra rows). I have not measured a slow machine.
-- Swipe and wheel are written and not exercised; my walk used keys, clicks and taps.
-- In a window too small for the pane to stand clear of the tree (1100 by 640 is one), the pane covers the twig it springs from and the sheet of light is left out.
+- Only headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844 (the last with touch). No Safari, no Firefox, no real phone, no screen reader.
+- Drawing took about 0.4 s for the far view and 0.8 s more for the close one in that browser at 1440 by 900; 0.2 s and 0.45 s at 390 by 844. I have not measured a slow machine.
+- The drive in and out is a 0.44 s transition I have seen only as single frames, never moving. Swipe and wheel are written and not exercised.
+- The terminal node has no link in the plain list, so with scripts off there is no search.
+- In a short window (1100 by 640) the far panes lie over the ground where the ring is while another node is pointed at; up close the panes crowd the tree, and names beside marks are cut to fit.
 - No feed, no 404 and no cover images exist in the mock.
 - The dot kit is copied from Grove's `docs/moodboard/` as it stood today. If this becomes the site, where the kit lives is a decision for both projects.
 
@@ -98,4 +105,4 @@ The served page having no content is the part that costs most: with scripts off,
 
     cd docs/grove-mocks && npm ci && node build.mjs
 
-`build.mjs` reads `content/posts/`, writes `site/index.html` and the pages, and copies the kit from a Grove checkout when one is at `GROVE_KIT` (it is committed here, so the build runs without one).
+`build.mjs` reads `content/posts/`, writes `site/index.html`, the pages and the icon, and copies the kit from a Grove checkout when one is at `GROVE_KIT` (it is committed here, so the build runs without one).
