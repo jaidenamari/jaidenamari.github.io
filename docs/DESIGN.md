@@ -32,7 +32,7 @@ Keys. Far off: `←` `→` point, `Enter` goes in, `Esc` lets go. Up close: `↑
 
 - The 3D home page, the theme toggle, and the Spore ID card as an animated card (its words are whoami).
 - The xterm terminal. The ring's shell answers `grep`, `ls`, `tags`, `cd`, `open`, `moon`, `help`, `clear`; `tree`, `neofetch`, `fortune`, `whoami`, `date`, `echo` and `goto` have no answer in it.
-- `.well-known/did.json` was never published by the old build and is not published by this one.
+- `.well-known/did.json`, which neither the old build nor this one ever published. It named this site as its own Bluesky server, which it is not; removed in the December 2026 tidy.
 
 Kept: cover pictures (as a strip, redrawn in dots when scripts are on), colour in code (done at build time), the GoatCounter tag, the feed.
 
