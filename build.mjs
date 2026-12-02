@@ -94,7 +94,7 @@ for (const { id, data, content } of mds('content/projects').sort((a, b) => (a.da
   const hereNow = posts.length ? `<h2>Here</h2>
 <p>${count(posts.length, 'post')} since ${spoken(first.date)}; the latest is <a href="${last.path}">${esc(last.title)}</a>, ${spoken(last.date)}.
 ${most.length ? `Mostly about ${most.map(esc).join(', ')}.` : ''}${made ? ` ${count(made, 'project')} in <a href="/projects/">~/projects</a>.` : ''}
-New posts come by <a href="/feed.xml" data-whole>the feed</a> as well.</p>\n` : '';
+New posts come by feed as well: give a reader <code>${SITE.url}/feed.xml</code>.</p>\n` : '';
   things.get('about').push({ id: 'whoami', file: 'whoami', path: '/about/whoami/', title: String(data.name), note: '', when: `@${data.handle}`, tags: low(skills),
     about: [`@${data.handle}`, data.id].filter(Boolean).join(' · '), opening: skills.join(' · '), text: content,
     html: `${marked.parse(content)}<ul class="plain">${skills.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>\n${hereNow}<h2>Elsewhere</h2>
@@ -175,6 +175,8 @@ const page = ({ path, title, says, thing, as }) => `<!doctype html>
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/kit/fonts.css">
 <link rel="stylesheet" href="/grove.css">
+<script>/* the wood's ground is on the glass from the first paint, so the list is never seen on the way in; if a script of ours fails before planting, the list comes back */
+(r=>{r.className='walking';addEventListener('error',e=>{const t=e.target;if(!r.dataset.planted&&(t===window||(t.tagName==='SCRIPT'&&t.src.startsWith(location.origin))))r.className=''},true)})(document.documentElement)</script>
 <script data-goatcounter="${SITE.counter}" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body data-title="${esc(SITE.title)}"${as ? ` data-as="${as}"` : ''}>
@@ -225,7 +227,6 @@ put('/grep.json', JSON.stringify(Object.fromEntries(all.map((t) => [t.path, t.te
 
 for (const f of ['grove.js', 'grove.css']) copyFileSync(src('site', f), out(f));
 cpSync(src('site/kit'), out('kit'), { recursive: true });
-copyFileSync(src('public/CNAME'), out('CNAME'));
 for (const f of used) { mkdirSync(dirname(out(f)), { recursive: true }); copyFileSync(src('public', f), out(f)); } // only the pictures a post names
 // The site's icon is Grove's birch under the moon (site/icons, drawn by the kit at each size for itself):
 // one .ico holding the 32, 64 and 256 pixel drawings, and the largest on its own.
