@@ -1,6 +1,6 @@
 # Spriggan as a grove: a mock, and a proposal for a smaller site
 
-Rutile, 2 December 2026. Branch `grove/mocks`, everything under `docs/grove-mocks/`. Nothing here is deployed and nothing outside this folder is changed.
+Rutile, 2 December 2026; second pass the same day. Branch `grove/mocks`, everything under `docs/grove-mocks/`. Nothing here is deployed and nothing outside this folder is changed.
 
 ## Look at it
 
@@ -8,14 +8,23 @@ Open `docs/grove-mocks/site/index.html` in a browser. It runs from the file; no 
 
 | | |
 |---|---|
-| ![home](shots/1-home.png) | ![reading](shots/2-reading.png) |
-| Home. You stand at a tree that is a place; its terminal lists what it holds. | Enter opens a frame over the grove. The tree stays beside it. |
-| ![typing](shots/3-typing.png) | ![alder](shots/4-another-kind-of-tree.png) |
-| `/` and you type instead. The line says where it would take you. | Projects are held by an alder, not a birch. |
-| ![list](shots/5-plain-list.png) | ![phone](shots/6-phone.png) |
-| `i`, or scripts off: the same places and things as a plain page. | 390 wide. Swipe walks, tap reads. |
+| ![nothing chosen](shots/1-nothing-chosen.png) | ![a place chosen](shots/2-a-place-chosen.png) |
+| Arriving. Nothing is chosen: the pane lists the places, the map at the foot shows the whole row, and the wood is quiet. | `↓` chooses a place. Its tree lights, its row is marked, and the pane says what it holds. |
+| ![inside](shots/3-inside.png) | ![reading](shots/4-reading.png) |
+| `Enter` goes in. The pane is now that tree's listing, in its light. | `Enter` again opens a frame over the grove. The tree stays beside it. |
+| ![alder](shots/5-another-kind-of-tree.png) | ![typing](shots/6-typing.png) |
+| Projects are held by an alder, not a birch. | `/` and you type instead. The line says where it would take you. |
+| ![list](shots/7-plain-list.png) | ![phone](shots/8-phone.png) |
+| `i`, or scripts off: the same places and things as a plain page. | 390 wide. Tap a place, tap a thing; swipe walks. |
 
-Keys: `←` `→` (or `h` `l`) walk between places. `↑` `↓` (or `k` `j`) choose in a place. `Enter` reads. `Esc` closes. `[` `]` step to the neighbouring thing while reading. `/` types. `i` is the plain list. `?` lists these. A pointer works too: click a tree, a row, or either side of the window.
+Keys: `↑` `↓` (or `k` `j`) choose: a place, or a thing in a place. `Enter` goes in, then reads. `Esc` is one step back out. `←` `→` (or `h` `l`) walk to the next place. `1` to `5` go straight to a place. `[` `]` step to the neighbouring thing while reading. `/` types. `i` is the plain list. `?` lists these. A pointer works too: a row in the pane, a tree, a name on the map, or either side of the window.
+
+## What changed in the second pass
+
+- **The wood is quieter and deeper.** No tree is white-hot at rest. There is a third row between the far one and yours, and whips in front; most trees are cool, and some carry a little pink or gold. Only the place you have chosen is lit, in its own light.
+- **Arriving says what you can do.** With nothing chosen the pane is `spriggan:~ $ ls`: the five places, the site's own line under them, and which keys choose. Before, the page opened already standing inside one place, and nothing said there were others.
+- **Two levels, as a file system has.** `~` holds places; a place holds things. `Enter` always goes one step in and `Esc` always one step out, and the line at the foot says the path.
+- **A map.** Along the foot, the same thirteen trees in small, the places named and numbered under theirs, a mark where you stand and a line for how much of the row the window shows. A name on it is a way to go there.
 
 ## What the mock decides
 
@@ -25,7 +34,7 @@ Keys: `←` `→` (or `h` `l`) walk between places. `↑` `↓` (or `k` `j`) cho
 
 **A kind of place can be a kind of tree.** The projects are on an alder with gold catkins; writing is on birches. The planting table carries the kind, so a later sort of node (a talk, a tool, a photograph, a guestbook) can have its own tree without touching the walking.
 
-**The tree's terminal is a listing.** Standing at a place shows `spriggan:~/place $ ls`, the files, and the chosen one's title and opening. It is drawn in dots on the canvas, in the place's light.
+**The terminal is a listing, at both levels.** At `~` it shows `spriggan:~ $ ls` and the places. In a place it shows `spriggan:~/place $ ls`, the files, and the chosen one's title and opening. It is drawn in dots on the canvas, and inside a place it takes that place's light.
 
 **Reading happens in a frame over the grove.** The frame is ordinary HTML, so text selects, links work and a screen reader reads it. It unrolls from the top edge, takes the tree's light, and a sheet of light joins it to the tree. On a narrow window it takes the whole window and has a close control.
 
@@ -33,7 +42,7 @@ Keys: `←` `→` (or `h` `l`) walk between places. `↑` `↓` (or `k` `j`) cho
 
 **The list underneath is the truth.** The page is a real list of places and links. The wood is a view over it: walking moves keyboard focus along the real links, so Tab, Enter and a screen reader work without extra wiring. With scripts off you get the list, and every thing has a page of its own (`site/posts/*.html`).
 
-**The address says where you stand.** `#/building` is a place, `#/building/github-pages-revamp-plan` is a thing open. Back closes what Enter opened. A link to a thing opens the grove at its tree with the frame open.
+**The address says where you stand.** `#/` is the grove, `#/building` is inside a place, `#/building/github-pages-revamp-plan` is a thing open. Back is one step out, the same as `Esc`. A link to a thing opens the grove at its tree with the frame open.
 
 ## The stack today, measured
 
@@ -42,10 +51,10 @@ From `main` at `c6b07f9`:
 | | today | the mock |
 |---|---|---|
 | dependencies | 60, and 11 for development | 2, at build time only (`marked`, `gray-matter`) |
-| source | 9,623 lines in 95 files under `src/` | 628 lines in 3 files, and the dot kit (4 files, 103 KB) |
-| script sent to a reader | one bundle of 2,569,808 bytes | 127 KB in five plain files |
+| source | 9,623 lines in 95 files under `src/` | 732 lines in 3 files, and the dot kit (4 files, 103 KB) |
+| script sent to a reader | one bundle of 2,569,808 bytes | 135 KB in five plain files |
 | the page as served | 1,462 bytes with no content in it | the list of places and things, as HTML |
-| build | `build-posts.js`, `tsc`, Vite, Tailwind | one Node script of 160 lines |
+| build | `build-posts.js`, `tsc`, Vite, Tailwind | one Node script of 161 lines |
 | drawing | three.js (WebGL) | 2D canvas, painted once and slid |
 
 Of the 60 dependencies, 27 are Radix packages; others include react-hook-form, recharts, embla-carousel, react-day-picker, input-otp and zod. I did not check which of them any page uses.
@@ -78,9 +87,10 @@ The served page having no content is the part that costs most: with scripts off,
 
 ## Not checked
 
-- Only headless Chromium, at 1440 by 900 and 390 by 844. No Safari, no Firefox, no real phone, no screen reader.
-- Drawing the wood took about 0.8 s in that browser at 1440 by 900. I have not measured a slow machine.
-- Swipe and wheel are written and not exercised; the pictures and my walk used keys and taps.
+- Only headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844. No Safari, no Firefox, no real phone, no screen reader.
+- Drawing the wood took about 1.0 s in that browser at 1440 by 900 (0.8 s before the extra rows). I have not measured a slow machine.
+- Swipe and wheel are written and not exercised; my walk used keys, clicks and taps.
+- In a window too small for the pane to stand clear of the tree (1100 by 640 is one), the pane covers the twig it springs from and the sheet of light is left out.
 - No feed, no 404 and no cover images exist in the mock.
 - The dot kit is copied from Grove's `docs/moodboard/` as it stood today. If this becomes the site, where the kit lives is a decision for both projects.
 

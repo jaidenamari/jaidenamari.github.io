@@ -18,7 +18,8 @@ kbd { font: 13px Cozette, ui-monospace, monospace; color: var(--text); border: 1
 .mast p { color: var(--dim); margin: 0 0 1rem; }
 main { padding-bottom: 4rem; }
 main section { border-left: 2px solid var(--mid); padding-left: 1rem; margin-top: 2.4rem; }
-main h2 { font: 13px Cozette, ui-monospace, monospace; color: var(--hi); margin: 0 0 0.4rem; }
+main h2 { font: 13px Cozette, ui-monospace, monospace; margin: 0 0 0.4rem; }
+main h2 a { color: var(--hi); text-decoration: none; }
 main h2::before { content: '~/'; color: var(--dim); }
 main ol { list-style: none; margin: 0; padding: 0; }
 main li { padding: 0.5rem 0 0.7rem; }
@@ -31,7 +32,12 @@ main li p { margin: 4px 0 0; font-size: 15px; color: var(--dim); max-width: 60ch
 .walking, .walking body { height: 100%; overflow: hidden; }
 .walking .mast, .walking main { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .walking #wood { display: block; position: fixed; inset: 0; overflow: hidden; background: var(--deep); cursor: default; touch-action: pan-y; }
-.walking #wood canvas { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; will-change: transform; }
+.walking #wood > * { position: absolute; left: 0; bottom: 0; will-change: transform; }
+.walking #wood canvas { image-rendering: pixelated; }
+#wood div canvas { position: absolute; }
+#wood .lit { opacity: 0; transition: opacity 0.35s ease-out; }
+#wood .lit.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #wood .lit { transition: none; } }
 
 /* ---- the line you type on, laid over the foot of the wood in the same letters */
 .walking #prompt { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: calc(16px * var(--s)); align-items: center; gap: calc(6px * var(--s));

@@ -102,7 +102,7 @@ const index = `${head(SITE.title, '')}
 </header>
 <main id="places">
 ${PLACES.map((p) => `<section id="${p.id}" data-tree="${p.tree}" data-light="${p.light}"${p.touch ? ` data-touch="${p.touch}"` : ''}>
-  <h2>${p.id.replace(/-/g, ' ')}</h2>
+  <h2><a href="#${p.id}">${p.id.replace(/-/g, ' ')}</a></h2>
   <ol>
 ${things.get(p.id).map((t) => `    <li data-file="${esc(t.file)}" data-note="${esc(t.note)}" data-about="${esc(t.about)}">
       <a href="${t.href}">${esc(t.title)}</a>
@@ -121,10 +121,11 @@ ${things.get(p.id).map((t) => `    <li data-file="${esc(t.file)}" data-note="${e
 <template id="help"><article>
 <header><h1>Keys</h1><p class="about">this page is a mock</p></header>
 <table>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>k</kbd> <kbd>j</kbd></td><td>choose: a place, or a thing in a place</td></tr>
+<tr><td><kbd>enter</kbd></td><td>go in, or read</td></tr>
+<tr><td><kbd>esc</kbd></td><td>one step back out</td></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd> or <kbd>h</kbd> <kbd>l</kbd></td><td>walk to the next place</td></tr>
-<tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>k</kbd> <kbd>j</kbd></td><td>choose a thing in the place</td></tr>
-<tr><td><kbd>enter</kbd></td><td>read it</td></tr>
-<tr><td><kbd>esc</kbd></td><td>close what is open</td></tr>
+<tr><td><kbd>1</kbd> to <kbd>5</kbd></td><td>straight to a place, in the order on the map</td></tr>
 <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>while reading, the one before and the one after</td></tr>
 <tr><td><kbd>/</kbd></td><td>type instead: <code>cd building</code>, <code>open tailscale</code>, or any part of a name</td></tr>
 <tr><td><kbd>i</kbd></td><td>the plain list, and back</td></tr>
