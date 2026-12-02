@@ -16,6 +16,8 @@ Open `docs/grove-mocks/site/index.html` in a browser. It runs from the file; no 
 | A ring of mushrooms is a node too: a terminal that searches what is written here. | 390 wide. Tap a node to point, tap again to go in; swipe walks. |
 | ![small window](shots/7-small-window.png) | ![list](shots/8-plain-list.png) |
 | 1100 by 640. | `i`, or scripts off: the same places and things as a plain page. |
+| ![a short frame](shots/9-short-frame.png) | |
+| A short thing gets a frame its own height, level with its mark (1800 by 1524). | |
 
 Keys. Far off: `←` `→` point at a node, `Enter` drives in, `Esc` lets go. Up close: `↑` `↓` choose a thing, `←` `→` walk to the next node, `Enter` reads, `t` follows the first thread, `Esc` drives back out. Reading: `[` `]` turn to the next sheet, `Esc` closes. Anywhere: `1` to `6` go straight to a node, `/` types, `i` is the plain list, `?` lists these. A pointer works on everything drawn: a tree, a name, a mark, a row in any pane, a sheet behind the frame.
 
@@ -34,6 +36,7 @@ Keys. Far off: `←` `→` point at a node, `Enter` drives in, `Esc` lets go. Up
 - **Words stand on plain ground.** Every pane, name slip, sheet edge and the foot bar is solid behind its text; the dots begin beside the words, never under them. The date line of a post is the size of the other pane text.
 - **Fewer lines far off.** At rest the far view has no trails and no threads. Pointing draws the target, one hairline to its pane, and one dotted thread per tied node.
 - **The surroundings are as thick with dots as the trees.** Far off: more stars, thin cloud, two ridges behind the wood, turf and moss on the ground that coarsen toward you, three times the grass, whips on the open ground, and a clearing left round the ring. The close ground has the same turf.
+- **A short thing gets a short frame.** The frame is no taller than what it holds: `whoami`, a project or the keys stand level with their mark with the wood showing round them, and on a narrow window they lie along the foot. A long post still takes the whole height and scrolls. The shell keeps its whole height, since it grows as you type.
 
 Kept from the second pass: the wood is quiet and only what you point at is lit; `Enter` is one step in and `Esc` one step out; the address says where you stand; the real list underneath.
 
@@ -87,7 +90,7 @@ The served page having no content is the part that costs most: with scripts off,
 - The Spore ID card as an animated card. The mock shows its words plainly.
 - Cover images. Each post names one in its front matter; the mock does not show them.
 - Syntax colouring in code blocks. Today's site has it (`react-syntax-highlighter`); the mock has plain code in Cozette.
-- The theme toggle, and the analytics component. I did not read what the analytics sends.
+- The theme toggle, and the analytics component. The analytics is one GoatCounter script tag (`src/lib/analytics-config.ts`); keeping it would be one line in the page.
 
 ## Questions the mock raises
 
@@ -112,3 +115,5 @@ The served page having no content is the part that costs most: with scripts off,
     cd docs/grove-mocks && npm ci && node build.mjs
 
 `build.mjs` reads `content/posts/`, writes `site/index.html`, the pages and the icon, and copies the kit from a Grove checkout when one is at `GROVE_KIT` (it is committed here, so the build runs without one).
+
+The steps from this mock to the site itself are in `CHANGEOVER.md`, beside this file.

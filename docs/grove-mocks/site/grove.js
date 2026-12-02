@@ -212,7 +212,7 @@ function lay() { // the measures both views share
   const s = innerWidth >= 900 ? 2 : 1, VW = Math.ceil(innerWidth / s), H = Math.max(300, Math.ceil(innerHeight / s));
   const narrow = VW < 520, g3 = H - BAR - 12, g2 = g3 - 40, g1 = g2 - 40, lead = Math.round(VW * (narrow ? 0.5 : 0.26)), WW = VW + GAP * (STAND.length - 1);
   S = { s, VW, H, narrow, g1, g2, g3, lead, WW, FW: VW + Math.ceil((WW - VW) * DRIFT), tall: clamp((g2 - 40) / 330, 0.6, 1.3), // trees keep their place in a short window, and grow into a tall one
-    xs: STAND.map((_, i) => lead + i * GAP + (i % 3 - 1) * 14), cam: 0, hits: [], plate: new Plate(VW, H), close: null };
+    xs: STAND.map((_, i) => lead + i * GAP + (i % 3 - 1) * 14), cam: 0, hits: [], plate: new Plate(VW, H), close: null, fits: { key: '', h: 0 } };
   root.style.setProperty('--s', s);
 }
 
@@ -236,7 +236,7 @@ function plantWhole() {
   [[104, 150, INK.ground, INK.rule, INK.lift], [50, 64, INK.soil, INK.rule, INK.ground]].forEach(([tall, wide, body, rim, face], k) => {
     const high = tall * (narrow ? 0.6 : 1), tops = Array.from({ length: VW }, (_, x) => hz - high * (0.25 + 0.9 * fbm(x / wide + 9 * k + 3, k + 0.5) + 0.12 * fbm(x / 9, k + 4)));
     sky.layer((x, y) => { const d = y - tops[x]; return d < 0 ? null : [d < 1 ? rim : body, 1]; }, 0, Math.floor(hz - high * 1.3), VW, g1);
-    sky.layer((x, y) => { const d = y - tops[x]; return d < 1 ? null : [face, 0.6 * clamp(1 - d / (high * 0.6)) * (0.4 + 1.2 * fbm(x / 8 + k, y / 5))]; }, 0, Math.floor(hz - high * 1.3), VW, g1);
+    sky.layer((x, y) => { const d = y - tops[x]; return d < 1 ? null : [face, 0.6 * Math.max(0.3, 1 - d / (high * 0.6)) * (0.4 + 1.2 * fbm(x / 8 + k, y / 5))]; }, 0, Math.floor(hz - high * 1.3), VW, g1); // dots all the way down, so a tall window shows no flat slab
   });
   moonNow(sky, Math.round(VW * 0.5), Math.round(H * 0.12), narrow ? 18 : 24);
 
@@ -345,11 +345,13 @@ const yOf = (dotY) => innerHeight - (S.H - dotY) * S.s; // a row of dots, as a h
 const lightOf = (P) => LIGHT[P ? P.light : 'phos'];
 const reading = () => (open && open !== 'help' ? open : null);
 
-function frame() { // where the reader stands: beside the tree, or the whole window when there is no room
-  const { s, VW, H, narrow, lead } = S, P = nodes[at], T = reading();
-  if (narrow) return { x: 0, y: 0, w: VW, h: H - BAR, n: 0 };
-  const n = T && !T.term ? Math.min(2, P.things.length - 1) : 0, x = lead + 128, y = 12 + n * 14; // room over it for the sheets behind
-  return { x, y, w: Math.min(VW - 12 - n * 8 - x, Math.round(900 / s)), h: H - BAR - 8 - y, n };
+const keyOf = (P, T) => (T ? `${P.id}/${T.id}` : 'help');
+function frame() { // where the reader stands: beside the tree, or the whole window when there is no room; no taller than what it holds
+  const { s, VW, H, narrow, lead, fits } = S, P = nodes[at], T = reading(), need = fits.key === keyOf(P, T) ? fits.h : 0;
+  if (narrow) { const h = need && need < H - BAR ? need : H - BAR; return { x: 0, y: H - BAR - h, w: VW, h, n: 0 }; } // a short one lies along the foot
+  const n = T && !T.term ? Math.min(2, P.things.length - 1) : 0, x = lead + 128, y = 12 + n * 14, h = H - BAR - 8 - y, w = Math.min(VW - 12 - n * 8 - x, Math.round(900 / s)); // room over it for the sheets behind
+  if (!need || need >= h) return { x, y, w, h, n };
+  return { x, y: T ? clamp(Math.round(T.n[1] - need / 2), y, y + h - need) : y, w, h: need, n }; // a short one stands level with its mark
 }
 function trace(p, rows, C) { // where you are, from ~ down
   const r = { x: 12, y: 18, w: Math.min(156, S.VW - 24), h: 18 + rows.length * 15 + 6 };
@@ -494,23 +496,27 @@ function show() { // the reader, as the state has it; then the dots
   if (moving || zooming) { reader.hidden = true; return paint(); }
   const P = nodes[at], C = lightOf(P), T = reading();
   if (open) {
-    const f = frame(), s = S.s, top = Math.max(0, yOf(f.y));
-    Object.assign(reader.style, { left: `${f.x * s}px`, top: `${top}px`, width: `${f.w * s}px`, height: `${yOf(f.y + f.h) - top}px` });
+    const s = S.s, key = keyOf(P, T), fresh = reader.dataset.shows !== key;
     for (const k of ['hi', 'mid', 'lo']) reader.style.setProperty('--' + k, C[k]);
-    const key = T ? `${P.id}/${T.id}` : 'help', fresh = reader.dataset.shows !== key;
     if (fresh) {
       page.replaceChildren((T ? (T.term ? $('tty') : T.words) : $('help')).content.cloneNode(true));
       $('where').textContent = T ? `spriggan:~/${P.id} $ ${T.term ? 'sh' : 'cat ' + T.file}` : 'spriggan:~ $ help';
+      reader.dataset.shows = key; reader.hidden = true; void reader.offsetWidth; // so the frame grows again for the next one
+    }
+    reader.hidden = false;
+    if (S.fits.key !== key) { // how tall the words are, at the width they will have; the shell is left its whole height, since it grows
+      S.fits.key = ''; Object.assign(reader.style, { width: `${frame().w * s}px`, height: '0px' });
+      S.fits = { key, h: T && T.term ? 0 : Math.max(60, Math.ceil((page.scrollHeight + reader.querySelector('.bar').offsetHeight + 2) / s)) };
+    }
+    const f = frame(), top = Math.max(0, yOf(f.y));
+    Object.assign(reader.style, { left: `${f.x * s}px`, top: `${top}px`, width: `${f.w * s}px`, height: `${yOf(f.y + f.h) - top}px` });
+    if (fresh) {
       // the frame is the front of a stack: the place's other things are the sheets behind it
       $('stack').replaceChildren(...[...Array(f.n)].map((_, k) => {
         const U = P.things[(T.j + k + 1) % P.things.length], b = document.createElement('button');
         b.type = 'button'; b.className = 'sheet'; b.style.setProperty('--n', k + 1); b.textContent = U.file; b.addEventListener('click', () => move(P, U)); return b;
       }));
       reader.style.transformOrigin = `0 ${T && !S.narrow ? Math.round(yOf(T.n[1]) - top) : 0}px`; // it grows out of the mark
-      reader.dataset.shows = key; reader.hidden = true; void reader.offsetWidth; // so the frame grows again for the next one
-    }
-    reader.hidden = false;
-    if (fresh) {
       page.scrollTop = 0; if (T && T.term) tty();
       const tall = page.scrollHeight; heads = T && !T.term ? [...page.querySelectorAll('h2')] : []; // a tick on the rail for each heading
       $('rail').replaceChildren(...heads.map((h) => { const i = document.createElement('i'); i.style.top = `${(h.offsetTop / tall) * 100}%`; return i; }));
