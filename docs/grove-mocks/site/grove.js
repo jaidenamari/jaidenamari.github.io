@@ -105,8 +105,8 @@ function fairy(p, x, gy, rx, ry, ink, mid) { // a ring of them on the ground, th
   const around = [...Array(n)].map((_, k) => ((k + 0.5) / n) * TAU).sort((a, b) => Math.sin(a) - Math.sin(b));
   around.forEach((t, k) => { if (k === n >> 1 && mid) cap(p, x, gy, mid, ink); cap(p, Math.round(x + Math.cos(t) * rx), Math.round(gy + Math.sin(t) * ry), (Math.sin(t) > 0 ? 2 : 1) + big, ink); });
 }
-function sag(p, a, b, col, al, every = 1) { // a thread between two things: it hangs lower than both its ends
-  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d * 1.4) + 2, low = Math.max(a[1], b[1]) + 10 + d * 0.22;
+function sag(p, a, b, col, al, every = 1, slack = 0.22) { // a thread between two things: it hangs lower than both its ends
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d * 1.4) + 2, low = Math.max(a[1], b[1]) + 10 + d * slack;
   for (let k = 0; k <= n; k++) { if (k % every) continue; const t = k / n, u = 1 - t; p.dot(u * u * a[0] + u * t * (a[0] + b[0]) + t * t * b[0], u * u * a[1] + 2 * u * t * low + t * t * b[1], col, al); }
 }
 function target(p, x, y, C, r = 8) { // what you are pointing at: a ring, a broken ring round it, and cross-hairs
@@ -124,11 +124,11 @@ function wedge(p, tx, ty, r, C) { // a sheet of light thrown from the mark to th
   lay(INK.deep, 0.62); lay(C.mid, 0.22);
   p.line(tx, ty, r.x, r.y, C.mid, 0.8); p.line(tx, ty, r.x, r.y + r.h - 1, C.mid, 0.8);
 }
-// A pane: a sheet behind it, a dark body the wood shows through, a hairline, corner marks and a heading.
+// A pane: a sheet in dots behind it, a plain dark body for the words, a hairline, corner marks and a heading.
 function box(p, r, C, head, tail) {
   const b = { x: r.x + 5, y: r.y - 4, w: r.w, h: r.h };
   fillr(p, b, INK.deep, 0.55); edge(p, b, C.lo);
-  fillr(p, r, INK.deep, 0.92); fillr(p, r, C.lo, 0.12); edge(p, r, C.mid, 0.5);
+  fillr(p, r, INK.deep); edge(p, r, C.mid, 0.5);
   for (const [cx, sx] of [[r.x, 1], [r.x + r.w - 1, -1]]) for (const [cy, sy] of [[r.y, 1], [r.y + r.h - 1, -1]]) { hl(p, Math.min(cx, cx + sx * 6), Math.max(cx, cx + sx * 6), cy, C.hi); vl(p, cx, Math.min(cy, cy + sy * 6), Math.max(cy, cy + sy * 6), C.hi); }
   text(p, head, r.x + 9, r.y + 13, C.hi); if (tail) text(p, tail, r.x + r.w - 9, r.y + 13, INK.dim, { right: true });
   hl(p, r.x + 1, r.x + r.w - 2, r.y + 18, C.lo);
@@ -145,7 +145,7 @@ function rowsOf(p, r, y, rows, C) { // rows of a pane; a row that can be gone to
 function foot(p, r, C, key) { const fy = r.y + r.h - 17; hl(p, r.x + 1, r.x + r.w - 2, fy, C.lo); const w = text(p, key[0], r.x + 9, fy + 12, C.hi); text(p, key[1], r.x + 9 + w, fy + 12, INK.dim); }
 function tag(p, Q, b, on, tap, over) { // a node's name, on a slip; filled when it is the one pointed at
   const CQ = LIGHT[Q.light];
-  fillr(p, b, on ? CQ.mid : INK.black, on ? 1 : 0.8); text(p, Q.name, b.x + 5, b.y + 11, on ? INK.deep : CQ.hi);
+  fillr(p, b, on ? CQ.mid : INK.black); text(p, Q.name, b.x + 5, b.y + 11, on ? INK.deep : CQ.hi);
   if (tap) S.hits.push({ ...b, tap, over });
 }
 
@@ -216,30 +216,46 @@ function lay() { // the measures both views share
   root.style.setProperty('--s', s);
 }
 
+// The ground, as thick with dots as the trees are: turf that coarsens toward you, and moss in patches.
+// clear is [x, y, across]: a place left open, so what stands there can be seen.
+function turf(p, W, y0, y1, clear) {
+  const bare = (x, y) => (clear ? clamp(Math.hypot((x - clear[0]) / clear[2], (y - clear[1]) / (clear[2] * 0.4)) - 0.55) : 1);
+  p.layer((x, y) => { const t = clamp((y - y0) / (y1 - y0)); return [CORD, bare(x, y) * (0.08 + 0.45 * fbm(x / (16 + 40 * t), y / (4 + 10 * t))) * (0.6 + 0.4 * t)]; }, 0, y0, W, y1);
+  p.layer((x, y) => { const c = fbm(x / 60 + 5, y / 18 + 1); return c > 0.56 ? [INK.bmoss, bare(x, y) * clamp((c - 0.56) * 6) * 0.55] : null; }, 0, y0, W, y1);
+}
+
 // Far off: the whole grove on one plate, every tree of the row in its order, the places in front.
 function plantWhole() {
   const t0 = performance.now(), { VW, H, narrow, g1 } = S, r = rng(977), R = (a, b) => a + (b - a) * r();
-  const sky = new Plate(VW, H);
+  const hz = Math.round(H * (narrow ? 0.46 : 0.62)), m = narrow ? 26 : Math.round(VW * 0.085), sp = (VW - 2 * m) / (STAND.length - 1);
+  const sky = new Plate(VW, H), rs = rng(4242);
   backdrop(sky, VW, H, g1, MOOD.night, 4);
+  // the air is as full as the wood: more stars, thin cloud, and two ridges behind the trees
+  for (let i = 0; i < (VW * hz) / 420; i++) sky.dot(rs() * VW, rs() * hz * 0.85, rs() < 0.15 ? INK.paper : rs() < 0.5 ? INK.text : INK.fog);
+  sky.layer((x, y) => { const c = fbm(x / 130 + 7, y / 11 + 2); return c > 0.54 ? [INK.fog, 0.5 * clamp((c - 0.54) * 5) * clamp(1.15 - y / hz)] : null; }, 0, 0, VW, hz);
+  [[104, 150, INK.ground, INK.rule, INK.lift], [50, 64, INK.soil, INK.rule, INK.ground]].forEach(([tall, wide, body, rim, face], k) => {
+    const high = tall * (narrow ? 0.6 : 1), tops = Array.from({ length: VW }, (_, x) => hz - high * (0.25 + 0.9 * fbm(x / wide + 9 * k + 3, k + 0.5) + 0.12 * fbm(x / 9, k + 4)));
+    sky.layer((x, y) => { const d = y - tops[x]; return d < 0 ? null : [d < 1 ? rim : body, 1]; }, 0, Math.floor(hz - high * 1.3), VW, g1);
+    sky.layer((x, y) => { const d = y - tops[x]; return d < 1 ? null : [face, 0.6 * clamp(1 - d / (high * 0.6)) * (0.4 + 1.2 * fbm(x / 8 + k, y / 5))]; }, 0, Math.floor(hz - high * 1.3), VW, g1);
+  });
   moonNow(sky, Math.round(VW * 0.5), Math.round(H * 0.12), narrow ? 18 : 24);
 
-  const hz = Math.round(H * (narrow ? 0.46 : 0.62)), m = narrow ? 26 : Math.round(VW * 0.085), sp = (VW - 2 * m) / (STAND.length - 1);
   const kw = clamp((hz - 150) / 322, 0.3, narrow ? 0.45 : 0.6), you = [Math.round(VW / 2), H - BAR - 6], w = new Plate(VW, H);
   for (let x = R(2, 10), i = 0; x < VW; x += R(9, 17), i++) // a far row along the edge of the ground
     draw(w, skeleton(i % 4 === 1 ? 'young' : 'birch', 1200 + i), { x: Math.round(x), gy: hz - Math.round(R(0, 4)), K: Math.round(R(40, 78) * kw * 1.5), ...(i % 7 === 3 ? B.farRose : i % 7 === 5 ? B.farAmber : B.far) });
   w.layer(() => [INK.soil, 1], 0, hz, VW, H);
   w.layer((x, y) => [INK.ground, clamp((y - hz) / (H - hz)) * 0.7 * fbm(x / 30, y / 4) * 2], 0, hz, VW, H);
   w.layer((x, y) => [INK.phos, 0.14 * clamp(1 - Math.abs(y - (hz - 8)) / 26) * fbm(x / 60 + 2, y / 8) * 2], 0, hz - 34, VW, hz + 18);
-  // a way over the ground from where you stand to each node
+  // the ring stands out on the open ground, between the trees and where you stand
   const gx = Math.round(m + RING.tree * sp), gy = Math.round(lerp(hz, you[1], 0.38)), rx = narrow ? 9 : 13;
   RING.w = { x: gx, gy, top: gy - 12, n: [gx, gy - 2] }; RING.things[0].w = [gx, gy - 2];
+  turf(w, VW, hz, H, [gx, gy, narrow ? 30 : 46]);
   const lit = [], rows = STAND.map(([kind, hush, K0], i) => ({ kind, hush, i, d: DEPTH[i], x: Math.round(m + i * sp), K: Math.round(K0 * kw * (1 - 0.13 * DEPTH[i])), gy: hz + 12 - DEPTH[i] * 8 }));
   for (const t of rows) { const P = places.find((p) => p.tree === t.i); if (P) P.w = { x: t.x, gy: t.gy, top: Math.round(t.gy - P.sk.top * t.K), n: [t.x, Math.round(t.gy - P.sk.top * t.K * 0.58)] }; }
-  for (const Q of nodes) {
-    const b = [Q.w.x, Q.w.gy + 2], c = [lerp(you[0], b[0], 0.75), lerp(you[1], b[1], 0.35)], n = Math.ceil(Math.hypot(b[0] - you[0], b[1] - you[1])); Q.trail = [];
-    for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t, x = Math.round(u * u * you[0] + 2 * u * t * c[0] + t * t * b[0]), y = Math.round(u * u * you[1] + 2 * u * t * c[1] + t * t * b[1]); Q.trail.push([x, y]); if (k % 3 === 0) w.dot(x, y, CORD, 0.8); }
+  for (let i = 0; i < VW * 3; i++) {
+    const x = r() * VW, y = lerp(hz + 4, H - BAR, r() ** 0.7), h = 1 + r() * (1 + (5 * (y - hz)) / (H - hz)); if (Math.hypot(x - gx, (y - gy) * 2.5) < 40) continue;
+    w.line(x, y, x + (r() - 0.5) * 2, y - h, r() < 0.15 ? INK.phos : CORD, 0.8);
   }
-  for (let i = 0; i < VW * 1.4; i++) { const x = r() * VW, y = lerp(hz + 4, H - BAR, r() ** 0.7), h = 1 + r() * (1 + (4 * (y - hz)) / (H - hz)); w.line(x, y, x + (r() - 0.5) * 2, y - h, r() < 0.15 ? INK.phos : CORD, 0.8); }
   // the trees, the far ones first
   for (const t of [...rows].sort((a, b) => b.d - a.d)) {
     const P = places.find((p) => p.tree === t.i);
@@ -248,6 +264,10 @@ function plantWhole() {
     if (!P) continue;
     P.things.forEach((T, j) => { T.w = [Math.round(t.x + P.tips[j].x * t.K), Math.round(t.gy - P.tips[j].y * t.K)]; });
     P.wlit = alight(P, t.x, t.gy, t.K); lit.push(P.wlit);
+  }
+  for (let i = 0; i < (narrow ? 8 : 16); i++) { // whips on the open ground, larger the nearer they stand, and none in the ring's clearing
+    const x = Math.round(R(6, VW - 6)), y = Math.round(lerp(hz + 24, H - BAR - 4, r() ** 0.8)); if (Math.hypot(x - gx, (y - gy) * 2.5) < 60) continue;
+    draw(w, skeleton(i % 4 ? 'sapling' : 'young', 1500 + i), { x, gy: y, K: Math.round(R(20, 34) * (1 + (y - hz) / (H - hz))), ...[HUSH.low, HUSH.low, HUSH.rose, HUSH.gold][i % 4] });
   }
   for (let i = 0; i < (narrow ? 5 : 9); i++) tuft(w, Math.round(R(10, VW - 10)), Math.round(lerp(hz + 26, H - BAR - 8, r())), 300 + i, [GLOW, GLOW, INK.pink, INK.gold][i % 4], 0.8 + r() * 0.7);
   fairy(w, gx, gy, rx, 3, LIGHT.phos.mid, 2); RING.wlit = ringLit(gx, gy, rx, 3, 2); lit.push(RING.wlit);
@@ -277,6 +297,7 @@ function plantClose() {
   const near = new Plate(WW, H);
   near.layer(() => [INK.soil, 1], 0, g1 + 6, WW, H);
   near.layer((x, y) => [INK.ground, clamp((y - g1) / (H - g1)) * 0.7 * fbm(x / 30, y / 4) * 2], 0, g1 + 6, WW, H);
+  turf(near, WW, g1 + 6, H);
   // a row between the far one and yours: thin and cool, and now and then a pink or a gold one
   for (let x = R(20, 70), i = 0; x < WW; x += R(64, 112), i++) {
     const look = i % 7 === 3 ? B.farRose : i % 7 === 5 ? B.farAmber : i % 4 === 1 ? B.low : B.far;
@@ -338,8 +359,10 @@ function trace(p, rows, C) { // where you are, from ~ down
 function paintFar(p, P, C) {
   const { VW, H, narrow } = S;
   for (const Q of nodes) S.hits.push({ x: Q.w.x - 20, y: Q.w.top - 4, w: 40, h: Q.w.gy - Q.w.top + 10, tap: () => (at === Q.i ? into(Q) : mark(Q.i)), over: () => { if (at !== Q.i) mark(Q.i); } });
-  for (const [T, U] of PAIRS) { const mine = P && (T.P === P || U.P === P); sag(p, T.w, U.w, mine ? C.mid : CORD, mine ? 0.85 : 0.6, mine ? 1 : 3); }
-  if (P) P.trail.forEach(([x, y], k) => { if (k % 3 !== 1) p.dot(x, y, C.mid); });
+  if (P) { // what the node pointed at is tied to: one quiet thread to each such node, and none while nothing is pointed at
+    const tied = new Set(); for (const [T, U] of PAIRS) if ((T.P === P) !== (U.P === P)) tied.add(T.P === P ? U.P : T.P);
+    for (const Q of tied) sag(p, P.w.n, Q.w.n, C.mid, 0.6, 3, 0.07);
+  }
   for (const Q of nodes) {
     const CQ = LIGHT[Q.light], on = Q === P, b = Q.tag;
     p.line(b.x + (b.w >> 1), b.y + b.h, Q.w.n[0], Q.w.n[1] - (on ? 16 : 5), on ? CQ.hi : CQ.mid, on ? 0.9 : 0.5);
@@ -365,7 +388,6 @@ function paintFar(p, P, C) {
   box(p, b, C, 'HOLDS', String(n));
   rowsOf(p, b, b.y + 21, P.things.map((T) => ({ left: T.file, right: T.note, tap: () => { P.sel = T.j; into(P); } })), C);
   leader(p, P.w.n, narrow ? [a.x + (w >> 1), a.y] : [a.x + a.w - 1, a.y], C);
-  if (!narrow) leader(p, P.w.n, [b.x, b.y], C);
 }
 
 function paintNear(p, P, C) {
@@ -398,12 +420,12 @@ function paintNear(p, P, C) {
   if (!open && !P.ring) for (const U of P.things) { // and each of this tree's things is named beside its mark
     const [x, y] = on(U.n), sel = U === T, lx = x + (sel ? 25 : 8), room = Math.min(190, (beside(a, y) || beside(b, y) ? px : VW) - lx - 8); if (room < 40) continue;
     const label = fit(U.file, 'hud', 13, room - 8), l = { x: lx, y: y - 8, w: Math.ceil(width(label, 'hud', 13)) + 8, h: 15 };
-    fillr(p, l, sel ? C.mid : INK.black, sel ? 1 : 0.8); text(p, label, l.x + 4, l.y + 11, sel ? INK.deep : INK.text);
+    fillr(p, l, sel ? C.mid : INK.black); text(p, label, l.x + 4, l.y + 11, sel ? INK.deep : INK.text);
     S.hits.push({ x: x - 7, y: l.y, w: l.x + l.w - x + 7, h: 15, tap: () => read(U), over: sel ? null : () => stand(P.i, U.j) });
   }
   if (f) wedge(p, pt[0], pt[1], f, C);
   target(p, pt[0], pt[1], C, 7);
-  if (narrow) { const b = { x: 6, y: 3, w: Math.ceil(width(`↑ ~/${P.id}`, 'hud', 13)) + 10, h: 15 }; fillr(p, b, INK.black, 0.8); text(p, `↑ ~/${P.id}`, b.x + 5, b.y + 11, C.hi); S.hits.push({ ...b, tap: () => (open ? move(null) : close()) }); }
+  if (narrow) { const b = { x: 6, y: 3, w: Math.ceil(width(`↑ ~/${P.id}`, 'hud', 13)) + 10, h: 15 }; fillr(p, b, INK.black); text(p, `↑ ~/${P.id}`, b.x + 5, b.y + 11, C.hi); S.hits.push({ ...b, tap: () => (open ? move(null) : close()) }); }
   else trace(p, [{ left: '↑ ~', tap: () => (open ? move(null) : close()) }, { left: `${open ? '↑' : '≡'} ${P.id}`, tap: open ? close : null }, { left: `${open ? '≡' : '↓'} ${T.file}`, dim: !open, tap: open ? null : () => read(T) }], C);
   if (o) {
     box(p, o, C, 'OUTLINE', `${Math.max(1, head + 1)} of ${heads.length}`);
@@ -432,7 +454,7 @@ function paint() {
   if (!zooming) { if (deep && P) paintNear(p, P, C); else paintFar(p, P, C); }
   // the line along the foot: where you are, and what the keys do
   const y0 = H - BAR, yb = y0 + 12, here = `~${deep && P ? '/' + P.id : ''}${T ? '/' + T.file : ''}`;
-  p.layer(() => [INK.black, 0.9], 0, y0, VW, H);
+  p.layer(() => [INK.black, 1], 0, y0, VW, H);
   p.layer((x) => [C.lo, clamp(Math.min(x, VW - x) / 160)], 0, y0, VW, y0 + 1);
   if (narrow) text(p, open ? fit(here, 'hud', 13, VW - 16) : deep ? 'tap a mark · swipe to walk' : 'tap a node', VW / 2, yb, INK.text, { center: true });
   else {

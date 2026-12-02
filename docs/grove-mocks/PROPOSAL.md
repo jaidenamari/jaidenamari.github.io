@@ -9,7 +9,7 @@ Open `docs/grove-mocks/site/index.html` in a browser. It runs from the file; no 
 | | |
 |---|---|
 | ![far off](shots/1-far-off.png) | ![a node pointed at](shots/2-a-node-pointed-at.png) |
-| Arriving. You are far off and the whole grove is in sight. Six nodes are named over it; trails run to each from where you stand. | `→` points at a node. It takes a target and its own light; two panes on the ground say what it is and what it holds; its threads to other nodes show. |
+| Arriving. You are far off and the whole grove is in sight. Six nodes are named over it, each on a dotted stem down to its tree or ring; no other line is drawn. | `→` points at a node. It takes a target and its own light; two panes on the ground say what it is and what it holds; one quiet dotted thread runs to each node it is tied to. |
 | ![driven in](shots/3-driven-in.png) | ![reading](shots/4-reading.png) |
 | `Enter` drives in. Each thing is a mark on the tree. The chosen one has the target, a pane with its opening, and the things it is tied to. | `Enter` again and a frame grows out of the mark. The other things of the place are sheets behind it; the headings of what you read are a pane in the wood. |
 | ![terminal](shots/5-terminal.png) | ![phone](shots/6-phone.png) |
@@ -21,13 +21,19 @@ Keys. Far off: `←` `→` point at a node, `Enter` drives in, `Esc` lets go. Up
 
 ## What changed in the third pass
 
-- **You start far off.** The first view is the whole grove on one plate with the nodes marked in it, not a list of names along the foot. Pointing at a node is targeting: a ring, a broken ring and cross-hairs on the tree, hairlines out to the panes that speak for it. Going in is a drive: both views turn about the node.
-- **Nodes are in the wood.** A place is a named tree. A thing is a mark at a twig's tip. Things that share a tag are tied by a thread that hangs between their trees. The foot map of round 2 is gone.
+- **You start far off.** The first view is the whole grove on one plate with the nodes marked in it, not a list of names along the foot. Pointing at a node is targeting: a ring, a broken ring and cross-hairs on the tree, one hairline out to the pane that speaks for it. Going in is a drive: both views turn about the node.
+- **Nodes are in the wood.** A place is a named tree. A thing is a mark at a twig's tip. Things that share a tag are tied by a thread that hangs between their trees; it shows only for what you point at. The foot map of round 2 is gone.
 - **The reading surface is plain.** No dots on it or under the words: dark, slightly see-through, DM Sans. Everything round it is in dots.
 - **Frames are layered.** The frame grows out of the mark it belongs to and keeps a sheet of light back to it. Behind it stand the place's other things as sheets with their names on the edge; a click or `]` brings one forward. A rail down the side has a tick per heading and a mark for how far down you are. In the wood beside it, `TRACE` says the way back and `OUTLINE` lists the headings, the current one lit, each a way to jump.
 - **Mushrooms.** Small tufts at the feet of trees and across the ground far off, and one fairy ring that is a node.
 - **A terminal that does something.** The ring opens a shell. `grep docker` searches the text of every post and answers with the files, the lines and a count, each a link; `ls`, `tags`, `tags docker`, `moon`, `cd`, `open`, `help`, `clear`. Typing `/grep …` at the foot from anywhere goes there and runs it.
 - **The icon** is Grove's single birch under the moon, drawn by the kit at 32, 64, 256 and 512 pixels, each for itself (`icons/`); `favicon.ico` is packed from the first three by the build.
+
+## Mended after the third pass
+
+- **Words stand on plain ground.** Every pane, name slip, sheet edge and the foot bar is solid behind its text; the dots begin beside the words, never under them. The date line of a post is the size of the other pane text.
+- **Fewer lines far off.** At rest the far view has no trails and no threads. Pointing draws the target, one hairline to its pane, and one dotted thread per tied node.
+- **The surroundings are as thick with dots as the trees.** Far off: more stars, thin cloud, two ridges behind the wood, turf and moss on the ground that coarsen toward you, three times the grass, whips on the open ground, and a clearing left round the ring. The close ground has the same turf.
 
 Kept from the second pass: the wood is quiet and only what you point at is lit; `Enter` is one step in and `Esc` one step out; the address says where you stand; the real list underneath.
 
@@ -56,8 +62,8 @@ From `main` at `c6b07f9`:
 | | today | the mock |
 |---|---|---|
 | dependencies | 60, and 11 for development | 2, at build time only (`marked`, `gray-matter`) |
-| source | 9,623 lines in 95 files under `src/` | 1,022 lines in 3 files, and the dot kit (4 files, 103 KB) |
-| script sent to a reader | one bundle of 2,569,808 bytes | 156 KB in five plain files, unminified |
+| source | 9,623 lines in 95 files under `src/` | 1,044 lines in 3 files, and the dot kit (4 files, 103 KB) |
+| script sent to a reader | one bundle of 2,569,808 bytes | 158 KB in five plain files, unminified |
 | the page as served | 1,462 bytes with no content in it | the list of places and things, as HTML |
 | build | `build-posts.js`, `tsc`, Vite, Tailwind | one Node script of 183 lines |
 | drawing | three.js (WebGL) | 2D canvas, painted once and slid |
@@ -94,7 +100,7 @@ The served page having no content is the part that costs most: with scripts off,
 ## Not checked
 
 - Only headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844 (the last with touch). No Safari, no Firefox, no real phone, no screen reader.
-- Drawing took about 0.4 s for the far view and 0.8 s more for the close one in that browser at 1440 by 900; 0.2 s and 0.45 s at 390 by 844. I have not measured a slow machine.
+- Drawing took about 0.45 s for the far view and 0.85 s more for the close one in that browser at 1440 by 900; 0.25 s and 0.5 s at 390 by 844. I have not measured a slow machine.
 - The drive in and out is a 0.44 s transition I have seen only as single frames, never moving. Swipe and wheel are written and not exercised.
 - The terminal node has no link in the plain list, so with scripts off there is no search.
 - In a short window (1100 by 640) the far panes lie over the ground where the ring is while another node is pointed at; up close the panes crowd the tree, and names beside marks are cut to fit.

@@ -64,8 +64,8 @@ main li p { margin: 4px 0 0; font-size: 15px; color: var(--dim); max-width: 60ch
 @keyframes scan { from { top: 0; opacity: 0.9; } to { top: 100%; opacity: 0; } }
 #stack { position: absolute; inset: 0; isolation: isolate; } /* the nearer sheet lies over the further one */
 .sheet { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: flex-start; justify-content: flex-end; margin: 0; padding: 0 calc(8px * var(--s)); cursor: pointer;
-  font: calc(13px * var(--s))/calc(14px * var(--s)) Cozette, ui-monospace, monospace; color: var(--mid); border: 0; border-top: 1px solid var(--mid); box-shadow: 0 0 0 1px var(--lo);
-  background: rgba(11, 15, 10, 0.86) radial-gradient(var(--lo) 34%, transparent 36%) 0 0 / calc(2px * var(--s)) calc(2px * var(--s));
+  font: calc(13px * var(--s))/calc(14px * var(--s)) Cozette, ui-monospace, monospace; color: var(--text); border: 0; border-top: 1px solid var(--mid); box-shadow: 0 0 0 1px var(--lo);
+  background: linear-gradient(#0b0f0a 0 calc(14px * var(--s)), transparent 0), rgba(11, 15, 10, 0.86) radial-gradient(var(--lo) 34%, transparent 36%) 0 0 / calc(2px * var(--s)) calc(2px * var(--s)); /* the name stands on plain ground; the dots begin under it */
   z-index: calc(4 - var(--n)); transform: translate(calc(var(--n) * 8px * var(--s)), calc(var(--n) * -14px * var(--s))); animation: slip 0.3s 0.22s ease-out backwards; }
 .sheet:hover, .sheet:focus-visible { color: var(--text); border-top-color: var(--hi); outline: none; }
 @keyframes slip { from { transform: none; opacity: 0; } }
@@ -96,7 +96,7 @@ main li p { margin: 4px 0 0; font-size: 15px; color: var(--dim); max-width: 60ch
 .page .way a { color: var(--dim); text-decoration: none; }
 .page .way a:hover { color: var(--text); }
 article header h1 { font: 500 38px/1.12 Fraunces, Georgia, serif; margin: 1.6rem 0 10px; text-wrap: balance; }
-article .about { font: 13px Cozette, ui-monospace, monospace; color: var(--hi); margin: 0 0 2.2rem; }
+article .about { font: calc(13px * var(--s))/1.3 Cozette, ui-monospace, monospace; color: var(--hi); margin: 0 0 2.2rem; }
 article :is(h1, h2, h3, h4) { font-family: Fraunces, Georgia, serif; font-weight: 500; line-height: 1.2; margin: 2.2rem 0 0.6rem; }
 article h2 { font-size: 28px; } article h3 { font-size: 22px; } article h4 { font-size: 18px; }
 article p, article li { max-width: 68ch; }
