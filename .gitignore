@@ -1,21 +1,10 @@
-# dependencies
+# the build's packages, and what it writes
 /node_modules
-
-# build output
 /dist
-
-# production
-/build
-
-# debug
 npm-debug.log*
-.pnpm-debug.log*
 
 # env files
 .env*
-
-# typescript
-*.tsbuildinfo
 
 # local data
 .obsidian/
@@ -24,6 +13,3 @@ npm-debug.log*
 # IDE
 .idea/
 .vscode/
-
-# generated data
-/src/data/posts.json
