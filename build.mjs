@@ -227,6 +227,7 @@ put('/grep.json', JSON.stringify(Object.fromEntries(all.map((t) => [t.path, t.te
 
 for (const f of ['grove.js', 'grove.css']) copyFileSync(src('site', f), out(f));
 cpSync(src('site/kit'), out('kit'), { recursive: true });
+cpSync(src('site/dither'), out('dither'), { recursive: true }); // a page of its own, not a place in the grove: a picture into dots
 for (const f of used) { mkdirSync(dirname(out(f)), { recursive: true }); copyFileSync(src('public', f), out(f)); } // only the pictures a post names
 // The site's icon is Grove's birch under the moon (site/icons, drawn by the kit at each size for itself):
 // one .ico holding the 32, 64 and 256 pixel drawings, and the largest on its own.

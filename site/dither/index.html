@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What this page may do, said to the browser and not only to the reader: its own files, and no sending of anything, anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Dither | Spriggan</title>
+<meta name="description" content="A picture into dots, in your browser. Nothing is sent and nothing is kept.">
+<link rel="canonical" href="https://spriggansecurity.com/dither/">
+<meta property="og:site_name" content="Spriggan">
+<meta property="og:title" content="Dither">
+<meta property="og:description" content="A picture into dots, in your browser. Nothing is sent and nothing is kept.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/kit/fonts.css">
+<link rel="stylesheet" href="/dither/dither.css">
+<script type="module" src="/dither/dither.js"></script>
+</head>
+<body>
+<header>
+  <p class="home"><a href="/">Spriggan</a></p>
+  <h1>Dither</h1>
+  <p>A picture into dots, a few inks and no greys. Choose one of yours, or keep the moon.</p>
+</header>
+
+<main>
+  <section id="stage" aria-label="The picture">
+    <canvas id="dots" role="img" aria-label="The picture, in dots"></canvas>
+    <p id="said" role="status">This needs scripts: the drawing is done by one, here in the page.</p>
+  </section>
+
+  <form id="controls" aria-label="How it is drawn">
+    <fieldset>
+      <legend>Picture</legend>
+      <label class="pick"><input type="file" id="file" accept="image/*"><span>Choose a picture</span></label>
+      <button type="button" id="moon">The moon</button>
+      <p class="hint">Or drop one on the page, or paste it.</p>
+      <label>Dots across <output for="across"></output>
+        <input type="range" id="across" min="24" max="480" step="1" value="160"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Inks</legend>
+      <label>Set
+        <select id="set"></select></label>
+      <div id="inks" role="group" aria-label="The inks, darkest first"></div>
+      <label>How many <output for="count"></output>
+        <input type="range" id="count" min="2" max="4" step="1" value="4"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Tone</legend>
+      <label>Light <output for="light"></output>
+        <input type="range" id="light" min="-0.5" max="0.5" step="0.01" value="0"></label>
+      <label>Contrast <output for="contrast"></output>
+        <input type="range" id="contrast" min="0.4" max="3" step="0.05" value="1"></label>
+      <label class="tick"><input type="checkbox" id="turned"> Dark for light</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Grid</legend>
+      <label>Size
+        <select id="size">
+          <option value="2">2 by 2</option>
+          <option value="4">4 by 4</option>
+          <option value="8" selected>8 by 8</option>
+          <option value="16">16 by 16</option>
+        </select></label>
+      <label>Floor <output for="floor"></output>
+        <input type="range" id="floor" min="0" max="0.3" step="0.01" value="0.03"></label>
+      <p class="hint">The floor keeps what is nearly one ink wholly that ink.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Save</legend>
+      <label>Pixels to a dot <output for="scale"></output>
+        <input type="range" id="scale" min="1" max="12" step="1" value="4"></label>
+      <p id="sizes" class="hint"></p>
+      <button type="button" id="png">Save PNG</button>
+      <button type="button" id="svg">Save SVG</button>
+    </fieldset>
+  </form>
+</main>
+
+<footer>
+  <p><strong>Nothing is sent and nothing is kept.</strong> Your picture is read and drawn by this page, in this browser, and the page is not allowed to send anything anywhere: its first lines tell the browser so. Nothing is written to this browser's storage either. Close the page and it is gone.</p>
+  <p>What you save is made of the dots and nothing else. It does not carry what a camera or phone wrote inside the file you chose (the place, the date, the device), nor the file's name.</p>
+  <p>This page does not count its visitors.</p>
+</footer>
+</body>
+</html>
