@@ -557,7 +557,7 @@ function paintNear(p, P, C) {
   const { VW, H, narrow, lead, pw, px } = S, cam = Math.round(S.cam), T = P.things[P.sel], on = (pt) => [pt[0] - cam, pt[1]], pt = on(T.n);
   // what is pointed at, and what it is tied to: measured first, so the names in the wood keep clear of them
   const inner = pw - 18, title = wrap(T.title, 'serif', 20, inner, 2), lines = wrap(T.opening, 'hud', 13, inner, narrow ? 2 : 3), tags = T.tags.length ? fit(T.tags.join(' · '), 'hud', 13, inner) : '';
-  const a = open ? null : { x: px, y: narrow ? 26 : 18, w: pw, h: 18 + 8 + title.length * 24 + 16 + (tags ? 14 : 0) + 6 + lines.length * 14 + 8 + 17 };
+  const a = open ? null : { x: px, y: narrow ? 36 : 18, w: pw, h: 18 + 8 + title.length * 24 + 16 + (tags ? 14 : 0) + 6 + lines.length * 14 + 8 + 17 };
   const kin = T.kin.slice(0, 5), kh = 18 + kin.length * 15 + 9, b = a && !narrow && kin.length && H - BAR - 12 - kh >= a.y + a.h + 12 ? { x: px, y: H - BAR - 12 - kh, w: pw, h: kh } : null;
   // and, while reading, the headings of what is read
   const f = open && !narrow ? frame() : null, most = Math.min(9, Math.floor((H - BAR - 12 - 125) / 15)), from = clamp(head - (most >> 1), 0, Math.max(0, heads.length - most));
@@ -587,7 +587,11 @@ function paintNear(p, P, C) {
   }
   if (f) wedge(p, pt[0], pt[1], f, C);
   target(p, pt[0], pt[1], C, 7);
-  if (narrow) { const b = { x: 6, y: 3, w: Math.ceil(width(`↑ ~/${P.id}`, 'hud', 13)) + 10, h: 15 }; fillr(p, b, INK.black); text(p, `↑ ~/${P.id}`, b.x + 5, b.y + 11, C.hi); S.hits.push({ ...b, tap: () => (open ? move(null) : close()) }); }
+  if (narrow) { // the way out, where a thumb looks for it and wide enough to find: its reach is wider than its drawing
+    const b = { x: 6, y: 4, w: Math.ceil(width('↑ out to the grove', 'hud', 13)) + 16, h: 22 };
+    fillr(p, b, INK.black); edge(p, b, C.mid); text(p, '↑ out to the grove', b.x + 8, b.y + 15, C.hi);
+    S.hits.push({ x: 0, y: 0, w: b.x + b.w + 10, h: 31, tap: () => (open ? move(null) : close()) });
+  }
   else trace(p, [{ left: '↑ ~', tap: () => (open ? move(null) : close()) }, { left: `${open ? '↑' : '≡'} ${P.id}`, tap: open ? close : null }, { left: `${open ? '≡' : '↓'} ${T.file}`, dim: !open, tap: open ? null : () => read(T) }], C);
   if (o) {
     box(p, o, C, 'OUTLINE', `${Math.max(1, head + 1)} of ${heads.length}`);
@@ -618,7 +622,7 @@ function paint() {
   const y0 = H - BAR, yb = y0 + 12, here = `~${deep && P ? '/' + P.id : ''}${T ? '/' + T.file : ''}`;
   p.layer(() => [INK.black, 1], 0, y0, VW, H);
   p.layer((x) => [C.lo, clamp(Math.min(x, VW - x) / 160)], 0, y0, VW, y0 + 1);
-  if (narrow) text(p, open ? fit(here, 'hud', 13, VW - 16) : deep ? 'tap a mark · swipe to walk' : 'tap a node', VW / 2, yb, INK.text, { center: true });
+  if (narrow) text(p, open ? fit(here, 'hud', 13, VW - 16) : deep ? fit('tap a mark · swipe to walk · ↑ to leave', 'hud', 13, VW - 16) : 'tap a node', VW / 2, yb, INK.text, { center: true });
   else {
     const keys = open ? `esc close   ${T && !T.term && P.things.length > 1 ? '[ ] the next sheet   ' : ''}/ type` : deep && P ? (P.ring ? '← → walk   enter open   esc out   / type' : '↑ ↓ choose   ← → walk   enter read   t thread   esc out   / type') : '← → point   enter go in   / type   ? keys';
     const w = text(p, 'spriggan:', 12, yb, INK.dim); text(p, fit(here, 'hud', 13, VW - 44 - w - width(keys, 'hud', 13)), 12 + w, yb, C.hi); // the path gives way to the keys

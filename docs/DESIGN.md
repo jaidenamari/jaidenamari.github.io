@@ -18,6 +18,8 @@ Keys. Far off: `←` `→` point, `Enter` goes in, `Esc` lets go. Up close: `↑
 
 **Two distances.** Far off, one plate holds everything and nothing scrolls. Up close is a strip you walk along, planted after the far view is on screen, or at once if the address starts inside a place.
 
+**Without keys, the way out is drawn.** A keyboard has esc and a wide window has the TRACE pane. A phone has neither, so up close its top left corner holds `↑ out to the grove`, 22 dots tall with a reach of 31, and the line at the foot says `↑ to leave`. It was a slip 15 dots tall that named the place and touched the pane under it: a thumb a little low opened the post instead. While a short sheet is open the same corner goes all the way out.
+
 **Threads come from tags.** Two things that share a tag are tied. Nothing is written by hand for it.
 
 **Words stand on plain ground.** The reading surface is ordinary HTML in DM Sans, dark and plain; every pane and name slip is solid behind its text. Everything round the words is in dots. A short thing gets a frame its own height.
@@ -42,8 +44,8 @@ Kept: cover pictures (as a strip, redrawn in dots when scripts are on), colour i
 
 ## Not checked
 
-- Only headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844 (the last with touch). No Safari, no Firefox, no real phone, no screen reader.
-- The drive in and out is a 0.44 s transition seen only as single frames. Swipe and wheel are written and not exercised.
+- Headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844 (the last with touch). WebKit only as Playwright's build of it acting as an iPhone 13 (390 by 664), for one walk: tapping a pane, closing a sheet, the way out, and a swipe sent as made-up pointer events. No Safari itself, no Firefox, no real phone here, no screen reader.
+- The drive in and out is a 0.44 s transition seen only as single frames. A real finger's swipe and the wheel are written and not exercised here.
 - Drawing took about 0.5 s for the far view and 0.85 s more for the close one at 1440 by 900 in that browser. No slow machine was measured.
 - The spirits cost about a millisecond of script for each of their frames in that browser on one desktop (0.30 s in 10 s), measured when six were in the open far off. Since they hide: up close, frames came 17 ms apart at the median and 19 ms at most over one walk at 1440 by 900. No phone and no slow machine was measured. On the site they were watched for a few minutes in all; the study they come from ran them for 240 s and 300 s at a time.
 - Far off, a spirit under a pane cannot be seen until it leaves; how much of their time they spend there was not counted. The clear kind is close to invisible when hidden. In a short wide window (1100 by 640) few trunks are wide enough to hide one up close, so fewer may be in the window.
