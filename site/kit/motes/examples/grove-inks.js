@@ -1,5 +1,5 @@
-// The inks the example trees are drawn in: Grove's dusk and birch, with three lights for art and small marks.
-// Ours, except the pink, which is the pink of madoromi's autumn night (samhain,
+// The inks the example trees are drawn in: a dusk ground and birch bark, with three lights for art and small marks.
+// Made for these pictures, except the pink, which is the pink of madoromi's autumn night (samhain,
 // github.com/the-moonwitch/madoromi, MPL 2.0; one value, copied from palettes/madoromi.json).
 // The package itself carries no palette: bring your own inks.
 
