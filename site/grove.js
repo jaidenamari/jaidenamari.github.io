@@ -787,7 +787,8 @@ function near(name, q) {
 function meant(str) {
   const [first, ...rest] = str.trim().toLowerCase().split(/\s+/), CMD = ['cd', 'ls', 'open', 'cat', 'read', 'help'];
   const cmd = CMD.includes(first) ? first : null, q = (cmd ? rest : [first, ...rest]).join('-').replace(/^~?\//, '').replace(/\/$/, '').replace(/\.md$/, '');
-  if (['grep', 'tags', 'moon', 'dither'].includes(first)) return { term: str.trim(), says: 'the terminal answers that' };
+  if (['grep', 'tags', 'moon'].includes(first)) return { term: str.trim(), says: 'the terminal answers that' };
+  if (first === 'dither') return { out: '/dither/', says: '/dither/, a page outside the grove' };
   if (cmd === 'help' || first === '?') return { help: true, says: 'the keys' };
   if (!q || q === '..' || q === '~') return !cmd ? null : cmd === 'cd' || !deep ? { home: true, says: '~' } : { P: nodes[at], says: `~/${nodes[at].id}` };
   let best = null;
@@ -797,6 +798,7 @@ function meant(str) {
   return best && best.m >= 1 ? best : { none: true, says: 'nothing by that name' };
 }
 function act(m) { // go where the words meant
+  if (m.out) return location.assign(m.out);
   if (m.term) { pending = m.term; return read(RING.things[0]); }
   if (m.help) return read('help');
   if (m.home) return move(null);
@@ -827,7 +829,6 @@ async function say(str) {
   const [cmd, ...rest] = str.trim().split(/\s+/), q = rest.join(' ').toLowerCase();
   if (cmd === 'help') return ['grep <word>    every line written here that has it', 'ls [place]     what is here', 'tags [tag]     what shares a tag', 'cd <place>     go there', 'open <name>    read it', 'moon           tonight', 'dither         a picture of yours into dots', 'clear'];
   if (cmd === 'moon') { const { turn, lit } = moonAt(); return [`${PHASE[Math.round(turn * 8) % 8]}, ${Math.round(lit * 100)}% lit`]; }
-  if (cmd === 'dither') { const a = document.createElement('a'); a.href = a.textContent = '/dither/'; return [[a, '   a page of its own, outside the grove: nothing is sent and nothing is kept']]; }
   if (cmd === 'ls') {
     const P = nodes.find((p) => p.id === q.replace(/^~?\//, '').replace(/\/$/, ''));
     return P ? P.things.map((T) => [link(P, T, T.file), T.note ? `   ${T.note}` : '']) : q ? ['no such place'] : nodes.map((Q) => [link(Q, null, Q.id + '/'), `   ${Q.things.length}`]);
