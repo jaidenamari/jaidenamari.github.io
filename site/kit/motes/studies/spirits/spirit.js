@@ -24,13 +24,16 @@ const dirx = Math.cos, diry = Math.sin, TAU = Math.PI * 2;
 const SQUAT = 0.45; // the floor is seen from a little above: going away from us counts for less than going across
 
 // A spirit standing at (x, y) on the floor of a world. A world is { x0, x1, y0, y1, size(y), blocks, drops, spirits }.
+// A world may also be shy, 0 to 1: how often its spirits choose a tree to hide behind over anything else. And it
+// may have somebody to watch, { x, x0, x1 }: where they stand and how far they see. A shy one then keeps to the
+// trees in their sight, never the one they stand at, and looks out from the side that faces them.
 // About two in three have eyes, by their seed, unless it is said.
 export function spirit(world, { seed = 1, x, y, look = 'coal', eyes = hash(seed, 91) < 0.65 } = {}) {
   const r = rng(seed * 977 + 13), size = world.size(y), n = size < 2.5 ? 4 : size < 4.5 ? 5 : size < 9 ? 7 : 10;
   const sp = {
     seed, look, eyes, x, y, vx: 0, vy: 0, turn: r() * TAU, r: size, rnd: r,
     mood: 'sit', until: 0.5 + r() * 3, aim: null, speed: 0, effort: 0, lean: 0, gaze: 0, open: 1, blink: 2 + r() * 4, sat: 0,
-    friend: null, met: 0, wide: 0, then: 0, peek: 0, px: 0, py: 0, pinned: 0,
+    friend: null, met: 0, wide: 0, then: 0, peek: 0, cover: null, px: 0, py: 0, pinned: 0,
     stalks: [],
   };
   for (let i = 0; i < n; i++) {
@@ -43,6 +46,41 @@ export function spirit(world, { seed = 1, x, y, look = 'coal', eyes = hash(seed,
 const off = (b, R) => b.w / 2 + R + 1;
 const behind = (b, R) => off(b, R) * SQUAT + 1.5;
 
+// The trees a shy one would hide behind: wide enough to cover most of half of it at the size it is there, with
+// room behind, not next to the tree another hides behind, and, when somebody is watched, in their sight and not
+// the tree they stand at.
+function covers(sp, world) {
+  const w = world.watch;
+  return world.blocks.filter((b) => {
+    const R = world.size(b.y);
+    return b.w >= 0.7 * R && b.y - behind(b, R) >= world.y0
+      && (!w || (Math.abs(b.x - w.x) > b.w + 6 * R && b.x > w.x0 && b.x < w.x1))
+      && !(world.spirits || []).some((o) => o !== sp && o.cover && Math.abs(o.cover.x - b.x) < 5 * R);
+  });
+}
+// Whether the tree it chose still hides it from the one it watches, and from the side it looks out of.
+const suits = (sp, world) => {
+  const w = world.watch, b = sp.cover;
+  return !w || (Math.abs(b.x - w.x) > b.w + 6 * sp.r && b.x > w.x0 && b.x < w.x1 && (w.x < b.x ? -1 : 1) === (sp.peek || sp.then));
+};
+// Off to behind a tree, to look out from one side of it: the side that faces whoever is watched, else either.
+function hide(sp, world, b, R = sp.r) {
+  const r = sp.rnd, w = world.watch;
+  sp.mood = 'roll'; sp.until = 30; sp.cover = b;
+  sp.speed = 1.8 + 1.4 * r(); sp.then = w ? (w.x < b.x ? -1 : 1) : r() < 0.5 ? -1 : 1;
+  sp.aim = [clamp(b.x + sp.then * (b.w / 2), world.x0, world.x1), b.y - behind(b, R)];
+}
+
+// Put one behind a tree at once, looking out, as though it had been there a while: for a world first seen with
+// its shy ones already hidden. False when no tree will do.
+export function tuck(sp, world) {
+  const fit = covers(sp, world); if (!fit.length) return false;
+  const b = fit[Math.floor(sp.rnd() * fit.length)]; hide(sp, world, b, world.size(b.y));
+  sp.x = sp.aim[0]; sp.y = sp.aim[1]; sp.vx = sp.vy = 0; sp.r = world.size(sp.y);
+  for (const s of sp.stalks) { s.stuck = false; s.to = null; s.wet = 0; s.tx = sp.x; s.ty = sp.y - sp.r; }
+  return true;
+}
+
 // What it does next, chosen by its own seed. Mostly it sits. It never keeps to a plan for long.
 function choose(sp, world) {
   const r = sp.rnd, roll = r(), R = sp.r;
@@ -50,7 +88,11 @@ function choose(sp, world) {
     for (const b of world.blocks) if (Math.abs(ay - b.y) / SQUAT < off(b, R) + 1 && Math.abs(ax - b.x) < off(b, R) + 1) ax = b.x + (ax < b.x ? -1 : 1) * (off(b, R) + 1);
     return [clamp(ax, world.x0, world.x1), clamp(ay, world.y0, world.y1)];
   };
-  sp.then = 0; sp.peek = 0; sp.friend = null;
+  sp.then = 0; sp.peek = 0; sp.friend = null; sp.cover = null;
+  if (world.shy && r() < world.shy) { // a shy one keeps to the trees: mostly the nearest that will do, now and then the next
+    const fit = covers(sp, world).sort((a, b) => Math.abs(a.x - sp.x) - Math.abs(b.x - sp.x)), b = fit[Math.floor(r() ** 3 * Math.min(3, fit.length))];
+    if (b) return hide(sp, world, b, world.size(b.y));
+  }
   if (sp.mood !== 'sit' && roll < 0.6) { sp.mood = 'sit'; sp.until = 0.6 + r() * r() * 9; sp.aim = null; return; }
   if (roll < 0.3) { // shift: a body's width or so, and stay
     sp.mood = 'shift'; sp.speed = 0.5 + 0.5 * r();
@@ -65,12 +107,7 @@ function choose(sp, world) {
     sp.aim = within(o.x + (sp.x < o.x ? -1 : 1) * (o.r + R + 1), o.y);
     return;
   }
-  if (fancy < 0.45 && trunks.length) { // goes behind a tree, and looks out from one side of it
-    const b = trunks[Math.floor(r() * trunks.length)];
-    sp.speed = 1.8 + 1.4 * r(); sp.then = r() < 0.5 ? -1 : 1;
-    sp.aim = [clamp(b.x + sp.then * (b.w / 2), world.x0, world.x1), b.y - behind(b, R)];
-    return;
-  }
+  if (fancy < 0.45 && trunks.length) return hide(sp, world, trunks[Math.floor(r() * trunks.length)]); // goes behind a tree, and looks out from one side of it
   const far = (3 + r() * r() * 34) * R, way = r() * TAU, dart = r() < 0.12;
   sp.speed = dart ? 4.6 : 1.5 + 1.6 * r();
   sp.aim = within(sp.x + dirx(way) * far, sp.y + diry(way) * far * SQUAT);
@@ -91,19 +128,20 @@ export function step(sp, world, dt, t) {
   }
   sp.met -= dt; sp.wide -= dt;
   if (near && gap < 1 + 0.5 * R && sp.met <= 0 && sp.mood !== 'meet') { // somebody is here: it stops and looks, and is not so curious again for a while
-    sp.mood = 'meet'; sp.aim = null; sp.then = 0; sp.peek = 0; sp.friend = near; sp.sat = 0; sp.wide = 0.5;
+    sp.mood = 'meet'; sp.aim = null; sp.then = 0; sp.peek = 0; sp.cover = null; sp.friend = near; sp.sat = 0; sp.wide = 0.5;
     sp.until = 1.2 + 2.5 * r(); sp.met = sp.until + 5 + 9 * r();
   }
   if (near && sp.sat > 3.5 && gap < R + 2 && Math.hypot(near.vx, near.vy) > 0.3 * near.r) { sp.sat = 0; sp.wide = 0.5; } // woken by one going by
 
-  // what it wants
+  // what it wants. A shy one whose tree no longer hides it from the one it watches does not stay long.
   sp.until -= dt;
+  if (sp.cover && sp.until > 3 && !suits(sp, world)) sp.until = 0.8 + 2.2 * r();
   if (sp.mood === 'sit') { sp.sat += dt; if (sp.until <= 0) choose(sp, world); } else sp.sat = 0;
   if (sp.mood === 'meet' && sp.until <= 0) choose(sp, world);
   let wx = 0, wy = 0;
   if (sp.aim) {
     const dx = sp.aim[0] - sp.x, dy = (sp.aim[1] - sp.y) / SQUAT, d = Math.hypot(dx, dy);
-    if (d < 0.6 * R && sp.then) { sp.mood = 'sit'; sp.aim = null; sp.until = 6 + 10 * r(); sp.peek = sp.then; sp.then = 0; } // behind its tree: it stays, and watches
+    if (d < 0.6 * R && sp.then) { sp.mood = 'sit'; sp.aim = null; sp.until = (6 + 10 * r()) * (world.shy ? 3 : 1); sp.peek = sp.then; sp.then = 0; } // behind its tree: it stays, and watches
     else if (d < 0.6 * R || sp.until <= 0) choose(sp, world);
     else {
       const go = sp.speed * R * (1 + sp.effort);

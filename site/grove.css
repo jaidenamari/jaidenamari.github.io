@@ -37,7 +37,7 @@ main li p { margin: 4px 0 0; font-size: 15px; color: var(--dim); max-width: 60ch
 .walking #wood { display: block; position: fixed; inset: 0; overflow: hidden; background: var(--deep); cursor: default; touch-action: pan-y; }
 .walking #wood > * { position: absolute; left: 0; bottom: 0; will-change: transform; }
 .walking #wood canvas { image-rendering: pixelated; }
-#wood .view > * { position: absolute; left: 0; top: 0; }
+#wood .view > *, #wood .view > div > * { position: absolute; left: 0; top: 0; } /* the div is the row up close: the ground, and on it the trees alight and whoever lives there */
 #wood .lit { opacity: 0; transition: opacity 0.35s ease-out; }
 #wood .lit.on { opacity: 1; }
 /* two views of the same wood: far off, and up close. Going in is a drive toward the node (grove.js sets the point both turn about) */
