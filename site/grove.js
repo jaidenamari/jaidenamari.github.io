@@ -298,10 +298,22 @@ function plantWhole() {
     const x = r() * VW, y = lerp(hz + 4, H - BAR, r() ** 0.7), h = 1 + r() * (1 + (5 * (y - hz)) / (H - hz)); if (Math.hypot(x - gx, (y - gy) * 2.5) < 40) continue;
     w.line(x, y, x + (r() - 0.5) * 2, y - h, r() < 0.15 ? INK.phos : CORD, 0.8);
   }
-  // the trees, the far ones first
+  // The trees, the far ones first. What each writes on the ground's band is kept with how near it stands (front),
+  // so whatever lives on the ground can pass behind one and in front of another; and each foot is kept (blocks).
+  const top = hz - 18, front = new Int16Array(VW * (H - BAR - top)), blocks = [];
+  const stood = (sk, o) => {
+    w.dot = function (x, y, col, a = 1) {
+      x = Math.round(x); y = Math.round(y);
+      const k = x >= 0 && x < VW && y >= top && y < H - BAR ? (y - top) * VW + x : -1, was = k < 0 ? null : this.c[y * VW + x];
+      Plate.prototype.dot.call(this, x, y, col, a);
+      if (k >= 0 && (a >= 1 || this.c[y * VW + x] !== was) && front[k] < o.gy - top) front[k] = o.gy - top;
+    };
+    draw(w, sk, o); delete w.dot;
+    for (const st of sk.stems) if (!st.t0) blocks.push({ x: o.x + st.tx(0) * o.K, y: o.gy - top, w: st.tw(0.01) * o.K });
+  };
   for (const t of [...rows].sort((a, b) => b.d - a.d)) {
     const P = places.find((p) => p.tree === t.i);
-    draw(w, P ? P.sk : skeleton(t.kind, 31 + t.i * 7), { x: t.x, gy: t.gy, K: t.K, ...HUSH[t.kind === 'alder' ? 'alder' : P ? QUIET[P.light] : t.hush] });
+    stood(P ? P.sk : skeleton(t.kind, 31 + t.i * 7), { x: t.x, gy: t.gy, K: t.K, ...HUSH[t.kind === 'alder' ? 'alder' : P ? QUIET[P.light] : t.hush] });
     if (t.i % 3 !== 1) tuft(w, t.x + (t.i % 2 ? 8 : -7), t.gy + 3, 40 + t.i, [GLOW, INK.pink, GLOW, INK.gold][t.i % 4], 0.7);
     if (!P) continue;
     P.things.forEach((T, j) => { T.w = [Math.round(t.x + P.tips[j].x * t.K), Math.round(t.gy - P.tips[j].y * t.K)]; });
@@ -309,7 +321,7 @@ function plantWhole() {
   }
   for (let i = 0; i < (narrow ? 8 : 16); i++) { // whips on the open ground, larger the nearer they stand, and none in the ring's clearing
     const x = Math.round(R(6, VW - 6)), y = Math.round(lerp(hz + 24, H - BAR - 4, r() ** 0.8)); if (Math.hypot(x - gx, (y - gy) * 2.5) < 60) continue;
-    draw(w, skeleton(i % 4 ? 'sapling' : 'young', 1500 + i), { x, gy: y, K: Math.round(R(20, 34) * (1 + (y - hz) / (H - hz))), ...[HUSH.low, HUSH.low, HUSH.rose, HUSH.gold][i % 4] });
+    stood(skeleton(i % 4 ? 'sapling' : 'young', 1500 + i), { x, gy: y, K: Math.round(R(20, 34) * (1 + (y - hz) / (H - hz))), ...[HUSH.low, HUSH.low, HUSH.rose, HUSH.gold][i % 4] });
   }
   for (let i = 0; i < (narrow ? 5 : 9); i++) tuft(w, Math.round(R(10, VW - 10)), Math.round(lerp(hz + 26, H - BAR - 8, r())), 300 + i, [GLOW, GLOW, INK.pink, INK.gold][i % 4], 0.8 + r() * 0.7);
   fairy(w, gx, gy, rx, 3, LIGHT.phos.mid, 2); RING.wlit = ringLit(gx, gy, rx, 3, 2); lit.push(RING.wlit);
@@ -319,11 +331,13 @@ function plantWhole() {
   nodes.forEach((Q, k) => { const tw = Math.ceil(width(Q.name, 'hud', 13)) + 10; Q.tag = { x: clamp(Math.round(Q.w.x - tw / 2), 3, VW - 3 - tw), y: crown - (k % 2 ? 38 : 22), w: tw, h: 15 }; });
 
   for (const c of lit) c.classList.toggle('on', nodes[at] && c === nodes[at].wlit);
-  const base = made(w, 0.6), over = document.createElement('canvas');
+  const base = made(w, 0.6), over = document.createElement('canvas'), folk = document.createElement('canvas');
   Object.assign(over.style, { width: `${VW * S.s}px`, height: `${H * S.s}px` });
-  Object.assign(S, { hz, sky: made(sky, 0.8), whole: view('whole', base, ...lit), over });
+  Object.assign(folk.style, { top: `${top * S.s}px`, width: `${VW * S.s}px`, height: `${(H - BAR - top) * S.s}px` });
+  Object.assign(S, { hz, sky: made(sky, 0.8), whole: view('whole', base, ...lit, folk), over, floor: { top, front, blocks, canvas: folk } });
   wood.replaceChildren(S.sky, S.whole, over);
   root.dataset.planted = Math.round(performance.now() - t0);
+  arrive();
 }
 
 // Up close: the row you walk along, one tree to a stride.
@@ -379,6 +393,54 @@ function plantClose() {
   Object.assign(S, { far: made(far, 0), near: box }); S.close = view('close', S.far, box);
   wood.insertBefore(S.close, S.over); void S.close.offsetWidth;
   root.dataset.close = Math.round(performance.now() - t0);
+}
+
+// ---------------------------------------------------------------- who lives on the ground
+// A few sticky spirits, seen from far off only. They are the motes study's (site/kit/motes: three files, brought
+// once the grove is on the glass), and all this does is give them a floor. They are not nodes, nothing points at
+// them and they point at nothing. Who is there, and where they begin, changes with the day.
+let MOTES = null, alive = 0;
+class Veil extends Plate { // the ground's band: a dot is left out where something nearer stands. near is how near the drawer is; with none, a dot lies where it falls
+  dot(x, y, col, a = 1) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h || this.front[y * this.w + x] > (this.near ?? y)) return;
+    super.dot(x, y, col, a);
+  }
+  lit(a, x, y) { return window.GROVE_MADE.lit(a, x, y); } // the motes plate is asked this by what draws on it; this kit keeps it beside the plate
+}
+function arrive() {
+  const mine = S;
+  (MOTES = MOTES || import('/kit/motes/studies/spirits/spirit.js')).then((M) => {
+    if (S !== mine) return; // the window changed while they were on their way
+    const { VW, H, narrow, hz, floor } = S, day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), r = rng(day * 131 + 7), kinds = Object.keys(M.LOOKS);
+    const y0 = hz + 3 - floor.top, y1 = H - BAR - 7 - floor.top, [far, near] = narrow ? [2.6, 7] : [2.1, 5.6]; // a dot is half the size on a narrow window, so they are a little more dots there
+    const world = { x0: 4, x1: VW - 5, y0, y1, size: (y) => lerp(far, near, clamp((y - y0) / (y1 - y0)) ** 1.2), blocks: floor.blocks, drops: [], spirits: [] };
+    for (let i = 0; i < (narrow ? 4 : 6); i++) {
+      let x, y, tries = 8; // each begins in the open and not under a pane; after that it goes where it likes
+      do { x = lerp(12, VW - 12, r()); y = lerp(y0, y1, r() ** 0.8); } while (--tries && S.plate.at(Math.round(x), Math.round(y) + floor.top));
+      world.spirits.push(M.spirit(world, { seed: day * 50 + i, x, y, look: kinds[Math.floor(r() * kinds.length)] }));
+    }
+    const plate = new Veil(VW, H - BAR - floor.top); plate.front = floor.front;
+    Object.assign(floor, { M, world, plate, t: 0, last: 0 });
+    for (let k = 0; k < 90; k++) pass(floor); // three seconds go by unseen, so they are found as they would be
+    world.drops.length = 0;
+    drawn(floor); wake();
+  }).catch(() => { MOTES = null; }); // without them the wood is as it was
+}
+function pass(F) { F.t += 1 / 30; for (const sp of F.world.spirits) F.M.step(sp, F.world, 1 / 30, F.t); }
+function drawn(F) { // the band again: what they have dropped, then each of them, the farthest first
+  const p = F.plate; p.c.fill(null); p.near = null; F.M.drops(p, F.world, 1 / 30);
+  for (const sp of [...F.world.spirits].sort((a, b) => a.y - b.y)) { p.near = sp.y; F.M.draw(p, sp, F.t); }
+  p.paint(F.canvas, S.s);
+}
+// They move only while they can be seen, thirty times a second, and not at all for someone who asked for stillness.
+const seen = () => S && S.floor.M && walking() && !deep && !open && !still.matches;
+function wake() { if (!alive && seen()) alive = requestAnimationFrame(live); }
+function live(now) {
+  alive = 0; if (!seen()) return;
+  const F = S.floor;
+  if (now - F.last >= 32) { F.last = now; pass(F); drawn(F); }
+  alive = requestAnimationFrame(live);
 }
 
 // ---------------------------------------------------------------- what is shown where you stand
@@ -577,6 +639,7 @@ function show() { // the reader, as the state has it; then the dots
 let zoomT = 0;
 function go() { // the state has changed: light the node, then drive, walk, or show it where it stands
   if (!S) return;
+  wake();
   const lvl = deep ? 1 : 0, P = nodes[Math.max(0, at)];
   if (lvl && !S.close) plantClose();
   for (const Q of nodes) { Q.wlit.classList.toggle('on', Q.i === at); if (Q.lit) Q.lit.classList.toggle('on', Q.i === at); }
