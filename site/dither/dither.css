@@ -1,0 +1,48 @@
+/* The dither page. Inks and faces are the grove's (site/grove.css). */
+@font-face { font-family: Cozette; src: url('/kit/CozetteVector.woff2') format('woff2'); }
+:root { --deep:#0b0f0a; --ground:#171b15; --panel:#1c211a; --rule:#3b4636; --text:#dcd4c1; --dim:#afa994; --moss:#a9c58a; --phos:#7fd6c0; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--deep); color-scheme: dark; }
+body { margin: 0 auto; max-width: 78rem; padding: 0 1.5rem 3rem; color: var(--text); font: 17px/1.6 'DM Sans', system-ui, sans-serif; }
+a { color: var(--moss); }
+
+header { padding-top: 2rem; }
+header p { margin: 0; color: var(--dim); max-width: 40rem; }
+.home { font: 15px Cozette, ui-monospace, monospace; }
+.home a { text-decoration: none; }
+.home a::before { content: '← '; }
+h1 { font: 500 2.4rem/1.1 Fraunces, Georgia, serif; margin: 0.4rem 0 0.3rem; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.5rem; align-items: start; margin-top: 1.5rem; }
+#stage { position: sticky; top: 1rem; display: grid; place-items: center; min-height: 16rem; padding: 0; background: var(--ground); border: 1px solid var(--rule); }
+#dots { display: block; image-rendering: pixelated; }
+#dots.small { image-rendering: auto; }
+#said { margin: 0; padding: 0.75rem 1rem; color: var(--dim); }
+#said:empty { display: none; }
+
+fieldset { margin: 0 0 1rem; padding: 0.6rem 0.9rem 0.9rem; border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+legend { padding: 0 0.4rem; font: 15px Cozette, ui-monospace, monospace; color: var(--phos); }
+label { display: block; margin-top: 0.55rem; font-size: 15px; color: var(--dim); }
+output { float: right; font: 15px Cozette, ui-monospace, monospace; color: var(--text); }
+input[type=range] { display: block; width: 100%; margin: 0.2rem 0 0; accent-color: var(--phos); }
+select { display: block; width: 100%; margin-top: 0.2rem; }
+select, button, .pick span { font: 15px Cozette, ui-monospace, monospace; color: var(--text); background: var(--ground); border: 1px solid var(--rule); border-radius: 3px; padding: 0.35rem 0.7rem; }
+button, .pick span { display: inline-block; margin: 0.5rem 0.4rem 0 0; cursor: pointer; }
+button:hover, .pick:hover span { border-color: var(--phos); }
+:is(button, select, input):focus-visible, .pick input:focus-visible + span { outline: 2px solid var(--phos); outline-offset: 2px; }
+.pick { display: inline-block; margin: 0; }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; } /* the words are the button; the input stays for the keyboard */
+.tick { color: var(--text); }
+.hint { margin: 0.5rem 0 0; font-size: 14px; line-height: 1.4; color: var(--dim); }
+#inks { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+#inks input { flex: 1; min-width: 0; height: 2.2rem; padding: 0; border: 1px solid var(--rule); background: none; cursor: pointer; }
+
+footer { max-width: 46rem; margin-top: 1rem; color: var(--dim); font-size: 15px; }
+footer strong { color: var(--text); font-weight: 500; }
+
+@media (max-width: 52rem) {
+  body { padding: 0 1rem 2rem; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  #stage { position: sticky; top: 0; z-index: 1; min-height: 0; } /* the picture stays in view while the hands are lower down */
+}
