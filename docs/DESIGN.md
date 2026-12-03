@@ -26,7 +26,9 @@ Keys. Far off: `←` `→` point, `Enter` goes in, `Esc` lets go. Up close: `↑
 
 **Every address is a file.** `/` is far off; `/operations/`, `/building/`, `/the-woods/`, `/projects/`, `/about/`, `/terminal/` are up close at a node; `/blog/<name>/`, `/projects/<name>/`, `/about/whoami/`, `/terminal/sh/` are a thing open; `/help/` is the keys. Posts keep the address they had before, so a post's place is not in its address and it can move. `/blog/` and `/portfolio/` are kept as the front page and the projects. With scripts on, moving about changes the address without loading a page; the frame brings a thing's words from that thing's page the first time, and `grep` brings `grep.json` the first time something is searched. Back is one step out, the same as `Esc`.
 
-**Small on purpose.** No framework, no bundler, no WebGL: a 2D canvas painted once and slid. Three packages, at build time only (`gray-matter`, `marked`, `highlight.js`). The site this replaced had 60 dependencies and sent one script of 2,569,808 bytes to a page that held no content until it ran.
+**Something lives there.** Seen from far off, a few sticky spirits are on the ground: six in a wide window, four in a narrow one. They sit, roll, go to look at each other and hide behind trunks, and pass behind whatever stands nearer than they do. They are not nodes: nothing points at them, they point at nothing, and the list underneath does not know of them. Who is there, and where each begins, is rolled from the day, so the grove has different company tomorrow. They begin in the open and then go where they like, under the panes included. Up close there are none yet.
+
+**Small on purpose.** No framework, no bundler, no WebGL: a 2D canvas painted once and slid. The one thing drawn again is the band of ground the spirits are on, thirty times a second, and only while it can be seen: not up close, not behind an open frame, and for someone who asked for reduced motion they are placed and drawn once and do not move. Three packages, at build time only (`gray-matter`, `marked`, `highlight.js`). The site this replaced had 60 dependencies and sent one script of 2,569,808 bytes to a page that held no content until it ran.
 
 ## Left behind
 
@@ -40,7 +42,9 @@ Kept: cover pictures (as a strip, redrawn in dots when scripts are on), colour i
 
 - Only headless Chromium, at 1440 by 900, 1100 by 640 and 390 by 844 (the last with touch). No Safari, no Firefox, no real phone, no screen reader.
 - The drive in and out is a 0.44 s transition seen only as single frames. Swipe and wheel are written and not exercised.
-- Drawing took about 0.45 s for the far view and 0.85 s more for the close one at 1440 by 900 in that browser. No slow machine was measured.
+- Drawing took about 0.5 s for the far view and 0.85 s more for the close one at 1440 by 900 in that browser. No slow machine was measured.
+- The spirits cost about a millisecond of script for each of their frames in that browser on one desktop (0.30 s in 10 s). No phone and no slow machine was measured. On the site they were watched for a few minutes in all; the study they come from ran them for 300 s at a time.
+- A spirit under a pane cannot be seen until it leaves. How much of their time they spend there was not counted. The pale green kind is hard to find on the turf.
 - The terminal has no link in the plain list, so with scripts off there is no search.
 - In a short window (1100 by 640) the far panes lie over the ground where the ring is; up close the panes crowd the tree, and names beside marks are cut to fit.
 - With scripts off a place's address shows the whole list, the same as the front page.
@@ -48,3 +52,5 @@ Kept: cover pictures (as a strip, redrawn in dots when scripts are on), colour i
 ## The kit
 
 `site/kit/` is vendored from the Grove project's design studies: `made.js`, `made2.js`, `made4.js`, `made5.js` and the Cozette font from `docs/moodboard/`, `fonts.css` (Fraunces and DM Sans, embedded) from `docs/mock-round-2/`, as they stood on 2 December 2026. Grove had no commit to name on that day. If Grove's kit moves on, copying it again is a decision, not a build step. Cozette's licence is beside it; Fraunces and DM Sans are SIL OFL 1.1.
+
+`site/kit/motes/` is three files from the motes project, at its commit `0605f5a`, at the paths they have there: `studies/spirits/spirit.js` (the spirits), `src/noise.js` and `examples/grove-inks.js` (what it imports). They are byte for byte the same as their sources and are brought by the browser as modules only after the grove is drawn; if they do not arrive the grove is as it was. `site/grove.js` gives them a floor and a plate and changes nothing in them. Copying them again is a decision too. motes has no licence yet; that is its owner's to settle.
