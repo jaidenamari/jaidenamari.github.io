@@ -35,6 +35,7 @@ The repository's Pages source is "GitHub Actions", so that workflow is the only 
     content/         posts, projects, about.md. The site's words.
     site/grove.js    the wood: planting, drawing, walking, the frame, the terminal
     site/grove.css   both the wood and the plain pages
-    site/kit/        Grove's dot kit and fonts, as vendored (docs/DESIGN.md says from where)
+    site/dither/     a page that is a tool: a picture into dots, in the browser, nothing sent
+    site/kit/        Grove's dot kit and fonts, and motes' files, as vendored (docs/DESIGN.md says from where)
     site/icons/      the birch under the moon, drawn at each size
     public/          pictures; only pictures a post names are copied to dist/
