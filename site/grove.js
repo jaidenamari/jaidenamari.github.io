@@ -147,23 +147,25 @@ function fairy(p, x, gy, rx, ry, ink, mid) { // a ring of them on the ground, th
   const around = [...Array(n)].map((_, k) => ((k + 0.5) / n) * TAU).sort((a, b) => Math.sin(a) - Math.sin(b));
   around.forEach((t, k) => { if (k === n >> 1 && mid) cap(p, x, gy, mid, ink); cap(p, Math.round(x + Math.cos(t) * rx), Math.round(gy + Math.sin(t) * ry), (Math.sin(t) > 0 ? 2 : 1) + big, ink); });
 }
-// Stones on the open ground, thin, and of several sizes: low ones, blocks, two standing, one with a hole through
-// it, and one with a crack in its crown that a seed found. Each is a shape with flat faces, lit from the upper left,
-// mossed where it faces up, and sunk a little into the turf. They hold nothing and nothing points at them.
+// Stones on the open ground, thin, and of several sizes: low ones and blocks, and two odd ones that are one each.
+// One stands with a hole through it and leans, as a thing does that has been there a long while; one has a crack in
+// its crown that a seed found. The two are six trees apart, the sprout by `the woods` and the holed one by `about`,
+// so that up close a window has to be more than about 2100 px wide to hold both. Each is a shape
+// with flat faces, lit from the upper left, mossed where it faces up, and sunk a little into the turf. They hold
+// nothing and nothing points at them.
 // STONES: the kind, where along the row (in trees: 4.5 is midway between the fifth and the sixth), how near
 // (0 at the back, 1 in front), and how many dots across it is up close. A narrow window far off has every other one.
 const STONES = [
-  ['sprout', 5.5, 0.4, 60], ['low', 0.42, 0.3, 64], ['holed', 9.45, 0.7, 70], ['block', 1.55, 0.95, 90], ['tall', 6.45, 0.45, 42], ['low', 3.4, 0.7, 48],
-  ['low', 8.5, 0.25, 74], ['low', 4.52, 0.85, 56], ['block', 10.5, 0.35, 96], ['tall', 2.5, 0.45, 40], ['block', 12.45, 0.55, 68], ['low', 11.4, 0.75, 54],
+  ['sprout', 5.5, 0.4, 60], ['low', 0.42, 0.3, 64], ['holed', 11.6, 0.45, 80], ['low', 6.5, 0.8, 50], ['block', 1.55, 0.95, 90], ['low', 10.4, 0.3, 70],
+  ['low', 9.45, 0.85, 58], ['low', 4.52, 0.85, 56], ['low', 3.4, 0.7, 48], ['block', 2.5, 0.4, 70], ['block', 12.45, 0.55, 68], ['low', 8.5, 0.25, 74],
 ];
 const SHAPES = { // corners from the left foot over the top to the right foot: across from -0.5 to 0.5, and up, in widths
   low: [[-0.5, -0.1], [-0.47, 0.12], [-0.3, 0.27], [0.02, 0.33], [0.3, 0.26], [0.46, 0.1], [0.5, -0.1]],
   block: [[-0.5, -0.11], [-0.48, 0.23], [-0.37, 0.43], [-0.03, 0.55], [0.18, 0.51], [0.33, 0.36], [0.44, 0.21], [0.5, -0.11]],
-  tall: [[-0.5, -0.1], [-0.44, 0.75], [-0.3, 1.5], [-0.06, 1.9], [0.2, 1.8], [0.38, 1.25], [0.47, 0.55], [0.5, -0.1]],
   holed: [[-0.5, -0.08], [-0.5, 0.42], [-0.36, 0.8], [-0.08, 1], [0.2, 0.96], [0.42, 0.7], [0.5, 0.36], [0.48, -0.08]],
 };
 SHAPES.sprout = SHAPES.block;
-const RISE = { low: 0.33, block: 0.55, sprout: 0.55, tall: 1.9, holed: 1 }; // how tall each stands, in widths
+const RISE = { low: 0.33, block: 0.55, sprout: 0.55, holed: 1 }; // how tall each stands, in widths
 const GRANITE = [INK.deep, INK.rule, INK.fog, INK.dim, INK.text], MOSSED = [INK.cedar, INK.bmoss], LEAF = [INK.lift, INK.cedar, INK.bmoss, INK.moss], SEED = [INK.deep, INK.soil, INK.bgold, INK.gold]; // the leaves stop short of the inks that glow, and the seed keeps a few dots of gold: the sprout is found, not shown
 const speck = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function toned(p, x, y, ramp, t) { // a tone from 0 to 1 on a ramp of inks, dithered between the two nearest
@@ -178,8 +180,8 @@ function leaf(p, ax, ay, bx, by, across, hi) { // an almond from a to b, lit alo
   }
 }
 function stone(p, kind, x, gy, w, seed) { // one of them, w dots across, its foot on gy
-  const r = rng(seed), plain = kind === 'sprout', flip = !plain && r() < 0.5, lean = kind === 'tall' ? (r() - 0.5) * 0.2 : 0, u = w / 53; // u: its size against the block it was first drawn as
-  const pts = SHAPES[kind].map(([a, b], i, all) => { // no two alike: each corner is moved a little, and half of them are turned round
+  const r = rng(seed), plain = kind === 'sprout', old = kind === 'holed', flip = !plain && !old && r() < 0.5, lean = old ? 0.24 : 0, u = w / 53; // u: its size against the block it was first drawn as
+  const pts = SHAPES[kind].map(([a, b], i, all) => { // no two alike: each corner is moved a little, and half of the ordinary ones are turned round
     const free = !plain && i > 0 && i < all.length - 1, up = b + (free ? (r() - 0.5) * 0.06 : 0);
     return [x + ((flip ? -a : a) + (free ? (r() - 0.5) * 0.07 : 0) + lean * up) * w, gy - up * w];
   });
@@ -210,7 +212,7 @@ function stone(p, kind, x, gy, w, seed) { // one of them, w dots across, its foo
     if (g >= 0 && off > 0 && off < g + 2.2) t += 0.22; // the lit lip of the split
     if (g >= 0 && off < 0 && off > -g - 1.6) t -= 0.2; // and its shaded lip
     t += 0.16 * (fbm(px * 0.45 + seed, py * 0.45) - 0.5) - (0.012 * Math.max(0, py - gy + 10 * u)) / u; // the grain; darker toward the foot
-    if (!lip && fbm(px / (5 + 4 * u) + seed * 1.7, py / (3 + 2 * u)) - 0.5 * face.ny * turn > 0.8) { toned(p, px, py, MOSSED, t * 1.3); continue; } // moss, mostly where it faces up
+    if (!lip && fbm(px / (5 + 4 * u) + seed * 1.7, py / (3 + 2 * u)) - 0.5 * face.ny * turn > (old ? 0.7 : 0.8)) { toned(p, px, py, MOSSED, t * 1.3); continue; } // moss, mostly where it faces up, and more of it on the old one
     if (!lip) { if (h > 0.92) t -= 0.3; else if (h < 0.06) t += 0.26; } // mica and feldspar, kept off the lips of the split
     toned(p, px, py, GRANITE, t);
   }
@@ -225,7 +227,7 @@ function stone(p, kind, x, gy, w, seed) { // one of them, w dots across, its foo
       if (d < 1 && px !== Math.round(stemX(y))) toned(p, px, y, SEED, 0.66 - 0.26 * ex - 0.26 * ey - 0.3 * d);
     }
   }
-  for (let i = 0, n = Math.round(w / 6); i < n; i++) { // grass has come up against it
+  for (let i = 0, n = Math.round(w / (old ? 3 : 6)); i < n; i++) { // grass has come up against it
     const bx = x + (r() - 0.5) * w * 1.04, by = gy + 1 + r() * 0.08 * w;
     p.line(bx, by, bx + (r() - 0.5) * 2, by - 1 - r() * Math.max(1, 4 * u), r() < 0.2 ? INK.phos : CORD, 0.9);
   }
