@@ -5,15 +5,20 @@
 import { readFileSync, writeFileSync, readdirSync, copyFileSync, mkdirSync, existsSync, rmSync, cpSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import matter from 'gray-matter';
 import { marked } from 'marked';
 import hljs from 'highlight.js';
 import { Plate } from './site/kit/motes/src/plate.js';
 import { svg } from './site/kit/motes/src/svg.js';
+import { lit } from './site/kit/motes/src/thresholds.js';
 import { MARKS } from './site/icons/marks.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (...p) => join(here, ...p), out = (...p) => join(here, 'dist', ...p);
+// A file's address with a few letters of its contents after it, so a page that changed never meets the copy
+// of its stylesheet or script that a browser kept from before (Pages lets one be kept ten minutes).
+const fresh = (f) => `/${f}?v=${createHash('sha1').update(readFileSync(src('site', f))).digest('hex').slice(0, 8)}`;
 
 const SITE = { name: 'Spriggan', title: 'Spriggan | Cybersecurity & Digital Wilderness', url: 'https://spriggansecurity.com',
   about: 'Where technology meets nature - cybersecurity insights, code, and forest adventures',
@@ -98,9 +103,12 @@ for (const { id, data, content } of mds('content/projects').sort((a, b) => (a.da
 <p>${count(posts.length, 'post')} since ${spoken(first.date)}; the latest is <a href="${last.path}">${esc(last.title)}</a>, ${spoken(last.date)}.
 ${most.length ? `Mostly about ${most.map(esc).join(', ')}.` : ''}${made ? ` ${count(made, 'project')} in <a href="/projects/">~/projects</a>.` : ''}
 New posts come by feed as well: give a reader <code>${SITE.url}/feed.xml</code>.</p>\n` : '';
-  // A link's mark, when site/icons/marks.js has one for its name: its rows on a plate, written out two pixels to a dot.
-  // The ink is currentColor, so it takes the link's colour; it has no title, since the word beside it is the name.
-  const mark = (name) => { const p = new Plate(16, 16); (MARKS[name] || []).forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && p.dot(x, y, 'currentColor'))); return MARKS[name] ? svg(p, { s: 2 }) : ''; };
+  // A link's mark, when site/icons/marks.js has one for its name: the service's own icon, as dots on a plate,
+  // lit from the upper left and dithered between two inks, written out two pixels to a dot. The lit ink is
+  // currentColor, the link's colour; the other is --shade, which grove.css makes from it. No title: the word is the name.
+  const mark = (name) => { const rows = MARKS[name]; if (!rows) return ''; const n = rows.length, p = new Plate(n, n);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && p.dot(x, y, lit(1.05 - 0.75 * (x * 0.35 + y) / (n * 1.35), x, y) ? 'currentColor' : 'var(--shade)')));
+    return svg(p, { s: 2 }); };
   things.get('about').push({ id: 'whoami', file: 'whoami', path: '/about/whoami/', title: String(data.name), note: '', when: `@${data.handle}`, tags: low(skills),
     about: [`@${data.handle}`, data.id].filter(Boolean).join(' · '), opening: skills.join(' · '), text: content,
     html: `${marked.parse(content)}<ul class="plain">${skills.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>\n${hereNow}<h2>Elsewhere</h2>
@@ -159,7 +167,7 @@ const shell = `<div id="wood" aria-hidden="true"></div>
 <script src="/kit/made2.js"></script>
 <script src="/kit/made4.js"></script>
 <script src="/kit/made5.js"></script>
-<script src="/grove.js"></script>`;
+<script src="${fresh('grove.js')}"></script>`;
 
 // One page. `path` is its address; `as` the address it stands for, when it is an old one; `thing` what it holds.
 const page = ({ path, title, says, thing, as }) => `<!doctype html>
@@ -185,7 +193,7 @@ const page = ({ path, title, says, thing, as }) => `<!doctype html>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/kit/fonts.css">
-<link rel="stylesheet" href="/grove.css">
+<link rel="stylesheet" href="${fresh('grove.css')}">
 <script>/* the wood's ground is on the glass from the first paint, so the list is never seen on the way in; if a script of ours fails before planting, the list comes back */
 (r=>{r.className='walking';addEventListener('error',e=>{const t=e.target;if(!r.dataset.planted&&(t===window||(t.tagName==='SCRIPT'&&t.src.startsWith(location.origin))))r.className=''},true)})(document.documentElement)</script>
 <script data-goatcounter="${SITE.counter}" async src="//gc.zgo.at/count.js"></script>
