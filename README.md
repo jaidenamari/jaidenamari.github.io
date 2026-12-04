@@ -37,5 +37,5 @@ The repository's Pages source is "GitHub Actions", so that workflow is the only 
     site/grove.css   both the wood and the plain pages
     site/dither/     a page that is a tool: a picture into dots, in the browser, nothing sent
     site/kit/        Grove's dot kit and fonts, and motes' files, as vendored (docs/DESIGN.md says from where)
-    site/icons/      the birch under the moon, drawn at each size; marks.js, the signs beside whoami's links
+    site/icons/      the birch under the moon, drawn at each size; marks.js, the signs beside whoami's links; card.png, what a pasted link shows
     public/          pictures; only pictures a post names are copied to dist/

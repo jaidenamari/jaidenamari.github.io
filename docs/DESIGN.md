@@ -38,6 +38,8 @@ At its foot the page names motes and links to its repository. That is its one li
 
 **The links under Elsewhere on whoami have marks, in dots.** GitHub, Bluesky, LinkedIn and YouTube each have their own sign, redrawn by hand at 16 dots square in `site/icons/marks.js`. The build lays each on a motes plate and writes it into the page as an SVG, two pixels to a dot like the wood, with `currentColor` for its ink, so a mark is the colour of its link and of the tree it is read under. The word stays under each mark and is the link's name; the mark itself is hidden from a screen reader. Plain solid marks were chosen over shaded ones: at this size a dithered fill ate the letters. A link whose name has no mark is its word alone. The signs belong to those services and are here only to point at this site's author there.
 
+**A link to the site, pasted somewhere, shows the wood.** A post with a cover is shared with its cover, as before. Every other page names `/card.png` as its picture (`og:image`, with its size and a line of words for someone who cannot see it): the front of the site from far off, as it stood on 3 December 2026, captured from the page itself at 1200 by 630 with one pixel to a pixel, then cut to 256 colours, which brought it under 100 kB and changed nothing the eye finds. It is a still. Its moon, its season and the count in its pane are that day's, and adding a place or a post does not redraw it; capturing the front again at that size and putting it at `site/icons/card.png` does. It was chosen over a picture drawn for the purpose because it cannot promise anything the site does not have.
+
 ## Left behind
 
 - The 3D home page, the theme toggle, and the Spore ID card as an animated card (its words are whoami).
