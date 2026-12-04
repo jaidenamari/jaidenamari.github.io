@@ -147,6 +147,89 @@ function fairy(p, x, gy, rx, ry, ink, mid) { // a ring of them on the ground, th
   const around = [...Array(n)].map((_, k) => ((k + 0.5) / n) * TAU).sort((a, b) => Math.sin(a) - Math.sin(b));
   around.forEach((t, k) => { if (k === n >> 1 && mid) cap(p, x, gy, mid, ink); cap(p, Math.round(x + Math.cos(t) * rx), Math.round(gy + Math.sin(t) * ry), (Math.sin(t) > 0 ? 2 : 1) + big, ink); });
 }
+// Stones on the open ground, thin, and of several sizes: low ones, blocks, two standing, one with a hole through
+// it, and one with a crack in its crown that a seed found. Each is a shape with flat faces, lit from the upper left,
+// mossed where it faces up, and sunk a little into the turf. They hold nothing and nothing points at them.
+// STONES: the kind, where along the row (in trees: 4.5 is midway between the fifth and the sixth), how near
+// (0 at the back, 1 in front), and how many dots across it is up close. A narrow window far off has every other one.
+const STONES = [
+  ['sprout', 5.5, 0.6, 100], ['low', 0.42, 0.3, 64], ['holed', 9.45, 0.7, 70], ['block', 1.55, 0.95, 90], ['tall', 6.45, 0.45, 42], ['low', 3.4, 0.7, 48],
+  ['low', 8.5, 0.25, 74], ['low', 4.52, 0.85, 56], ['block', 10.5, 0.35, 96], ['tall', 2.5, 0.45, 40], ['block', 12.45, 0.55, 68], ['low', 11.4, 0.75, 54],
+];
+const SHAPES = { // corners from the left foot over the top to the right foot: across from -0.5 to 0.5, and up, in widths
+  low: [[-0.5, -0.1], [-0.47, 0.12], [-0.3, 0.27], [0.02, 0.33], [0.3, 0.26], [0.46, 0.1], [0.5, -0.1]],
+  block: [[-0.5, -0.11], [-0.48, 0.23], [-0.37, 0.43], [-0.03, 0.55], [0.18, 0.51], [0.33, 0.36], [0.44, 0.21], [0.5, -0.11]],
+  tall: [[-0.5, -0.1], [-0.44, 0.75], [-0.3, 1.5], [-0.06, 1.9], [0.2, 1.8], [0.38, 1.25], [0.47, 0.55], [0.5, -0.1]],
+  holed: [[-0.5, -0.08], [-0.5, 0.42], [-0.36, 0.8], [-0.08, 1], [0.2, 0.96], [0.42, 0.7], [0.5, 0.36], [0.48, -0.08]],
+};
+SHAPES.sprout = SHAPES.block;
+const RISE = { low: 0.33, block: 0.55, sprout: 0.55, tall: 1.9, holed: 1 }; // how tall each stands, in widths
+const GRANITE = [INK.deep, INK.rule, INK.fog, INK.dim, INK.text], MOSSED = [INK.cedar, INK.bmoss], LEAF = [INK.cedar, INK.bmoss, INK.moss, GLOW], SEED = [INK.deep, INK.bgold, INK.gold, INK.paper];
+const speck = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function toned(p, x, y, ramp, t) { // a tone from 0 to 1 on a ramp of inks, dithered between the two nearest
+  const k = ramp.length - 1, v = clamp(t) * k, lo = Math.min(k - 1, Math.floor(v));
+  p.dot(x, y, ramp[lo]); p.dot(x, y, ramp[lo + 1], v - lo);
+}
+function leaf(p, ax, ay, bx, by, across, hi) { // an almond from a to b, lit along its upper edge
+  const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len, m = Math.ceil(across);
+  for (let y = Math.floor(Math.min(ay, by)) - m; y <= Math.max(ay, by) + m; y++) for (let x = Math.floor(Math.min(ax, bx)) - m; x <= Math.max(ax, bx) + m; x++) {
+    const rx = x + 0.5 - ax, ry = y + 0.5 - ay, a = (rx * ux + ry * uy) / len, c = -rx * uy + ry * ux;
+    if (a >= 0 && a <= 1 && Math.abs(c) <= (across * Math.sin(Math.PI * a ** 0.8)) / 2) toned(p, x, y, LEAF, hi - 0.34 * ((c * (ux >= 0 ? -1 : 1)) / across + 0.5) + 0.25 * a);
+  }
+}
+function stone(p, kind, x, gy, w, seed) { // one of them, w dots across, its foot on gy
+  const r = rng(seed), plain = kind === 'sprout', flip = !plain && r() < 0.5, lean = kind === 'tall' ? (r() - 0.5) * 0.2 : 0, u = w / 53; // u: its size against the block it was first drawn as
+  const pts = SHAPES[kind].map(([a, b], i, all) => { // no two alike: each corner is moved a little, and half of them are turned round
+    const free = !plain && i > 0 && i < all.length - 1, up = b + (free ? (r() - 0.5) * 0.06 : 0);
+    return [x + ((flip ? -a : a) + (free ? (r() - 0.5) * 0.07 : 0) + lean * up) * w, gy - up * w];
+  });
+  if (flip) pts.reverse();
+  const sides = pts.slice(0, -1).map(([ax, ay], i) => { const [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay); return { ax, ay, nx: (by - ay) / len, ny: -(bx - ax) / len }; }); // each side is a face, and its normal points out
+  const x0 = Math.floor(Math.min(...pts.map((q) => q[0]))) - 1, x1 = Math.ceil(Math.max(...pts.map((q) => q[0]))) + 1, y0 = Math.floor(Math.min(...pts.map((q) => q[1]))) - 1, bevel = Math.max(2, 15 * u);
+  const hole = kind === 'holed' ? { x: x + lean * 0.47 * w, y: gy - 0.47 * w, rx: 0.19 * w, ry: 0.22 * w } : null;
+  // the split in the sprout's stone: from the crown down, a little crooked; gap is its half width at this height
+  const crown = Math.round(gy - 0.547 * w), base = crown + Math.round(5 * u);
+  const crackX = (y) => x + Math.round(u * (0.5 + 2.2 * Math.sin(((y - crown) / u + 1) * 0.55) + 1.5 * (speck(3, y) - 0.5)));
+  const gap = (y) => { const t = (y - crown) / (19 * u); return !plain || t < 0 || t > 1 ? -1 : Math.max(0.7, 2 * u) * (1 - t) ** 0.8; };
+  for (let py = y0; py <= gy + Math.ceil(0.11 * w); py++) for (let px = x0; px <= x1; px++) {
+    let e = Infinity, face;
+    for (const s of sides) { const d = -((px + 0.5 - s.ax) * s.nx + (py + 0.5 - s.ay) * s.ny); if (d < e) { e = d; face = s; } } // how far inside the nearest side
+    e += Math.min(1, u) * (fbm(px * 0.2 + seed, py * 0.2) - 0.5); // the edge is chipped, not ruled
+    if (e < 0 || (py > gy - 2 && speck(px, py) > (gy + 0.11 * w - py) / (0.11 * w + 2))) continue; // and its foot is lost in the turf
+    const g = gap(py), off = px - crackX(py);
+    if (g >= 0 && Math.abs(off) < g) { p.dot(px, py, INK.black); continue; } // inside the split: the dark
+    if (hole) {
+      const hx = (px + 0.5 - hole.x) / hole.rx, hy = (py + 0.5 - hole.y) / hole.ry, rough = 0.14 * (fbm(px * 0.3, py * 0.3 + seed) - 0.5);
+      if (Math.hypot(hx, hy) + rough < 1) { // through it: nothing is drawn, so what is behind it shows; but on its lower right, the inside of the stone, lit
+        if (Math.hypot(hx + 0.34, hy + 0.3) + rough >= 1) toned(p, px, py, GRANITE, 0.5 + 0.3 * speck(px, py));
+        continue;
+      }
+    }
+    const turn = clamp(1 - e / bevel), lip = g >= 0 && Math.abs(off) < g + 2.6, h = speck(px, py); // near a side the face turns toward it; the heart faces us
+    let t = 0.12 + 0.74 * clamp(-0.8 * face.nx * turn - 0.7 * face.ny * turn + 0.44 * Math.sqrt(1 - turn * turn));
+    if (g >= 0 && off > 0 && off < g + 2.2) t += 0.22; // the lit lip of the split
+    if (g >= 0 && off < 0 && off > -g - 1.6) t -= 0.2; // and its shaded lip
+    t += 0.16 * (fbm(px * 0.45 + seed, py * 0.45) - 0.5) - (0.012 * Math.max(0, py - gy + 10 * u)) / u; // the grain; darker toward the foot
+    if (!lip && fbm(px / (5 + 4 * u) + seed * 1.7, py / (3 + 2 * u)) - 0.5 * face.ny * turn > 0.8) { toned(p, px, py, MOSSED, t * 1.3); continue; } // moss, mostly where it faces up
+    if (!lip) { if (h > 0.92) t -= 0.3; else if (h < 0.06) t += 0.26; } // mica and feldspar, kept off the lips of the split
+    toned(p, px, py, GRANITE, t);
+  }
+  if (plain) { // the sprout: a stem that wiggles up out of the split, two seed leaves, and the seed still holding its foot
+    const top = Math.round(base - 20 * u), stemX = (y) => crackX(base) + u * 2.1 * Math.sin(((base - y) / u) * 0.46) + (base - y) * 0.07;
+    for (let y = base; y >= top; y--) { const sx = Math.round(stemX(y)); toned(p, sx, y, LEAF, 0.8); if (u > 0.7) toned(p, sx + 1, y, LEAF, 0.42); if (u > 1.4) toned(p, sx - 1, y, LEAF, 0.6); }
+    const tx = stemX(top) + 0.5, ty = top + 1.5 * u;
+    leaf(p, tx, ty, tx + 11.5 * u, ty - 6.5 * u, Math.max(1.6, 6.5 * u), 0.72); leaf(p, tx, ty, tx - 10.5 * u, ty - 8.5 * u, Math.max(1.6, 6 * u), 0.86);
+    const sx = Math.max(1, 3.8 * u), sy = Math.max(0.8, 2.6 * u);
+    for (let y = Math.floor(base - sy); y <= base + 3 * sy; y++) for (let px = Math.floor(crackX(base) - sx); px <= crackX(base) + sx + 1; px++) {
+      const ex = (px - crackX(base)) / sx, ey = (y + 0.5 - base - 1.5 * u) / sy, d = ex * ex + ey * ey;
+      if (d < 1 && px !== Math.round(stemX(y))) toned(p, px, y, SEED, 0.66 - 0.26 * ex - 0.26 * ey - 0.3 * d);
+    }
+  }
+  for (let i = 0, n = Math.round(w / 6); i < n; i++) { // grass has come up against it
+    const bx = x + (r() - 0.5) * w * 1.04, by = gy + 1 + r() * 0.08 * w;
+    p.line(bx, by, bx + (r() - 0.5) * 2, by - 1 - r() * Math.max(1, 4 * u), r() < 0.2 ? INK.phos : CORD, 0.9);
+  }
+}
 function sag(p, a, b, col, al, every = 1, slack = 0.22) { // a thread between two things: it hangs lower than both its ends
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d * 1.4) + 2, low = Math.max(a[1], b[1]) + 10 + d * slack;
   for (let k = 0; k <= n; k++) { if (k % every) continue; const t = k / n, u = 1 - t; p.dot(u * u * a[0] + u * t * (a[0] + b[0]) + t * t * b[0], u * u * a[1] + 2 * u * t * low + t * t * b[1], col, al); }
@@ -313,7 +396,14 @@ function plantWhole() {
     const x = Math.round(R(6, VW - 6)), y = Math.round(lerp(hz + 24, H - BAR - 4, r() ** 0.8)); if (Math.hypot(x - gx, (y - gy) * 2.5) < 60) continue;
     stood(skeleton(i % 4 ? 'sapling' : 'young', 1500 + i), { x, gy: y, K: Math.round(R(20, 34) * (1 + (y - hz) / (H - hz))), ...[HUSH.low, HUSH.low, HUSH.rose, HUSH.gold][i % 4] });
   }
-  for (let i = 0; i < (narrow ? 5 : 9); i++) tuft(w, Math.round(R(10, VW - 10)), Math.round(lerp(hz + 26, H - BAR - 8, r())), 300 + i, [GLOW, GLOW, INK.pink, INK.gold][i % 4], 0.8 + r() * 0.7);
+  // the stones, in the places they have up close, larger the nearer they lie; the far ones first, each giving way to whatever already stands nearer
+  const rocks = STONES.map(([kind, at, fore, across], i) => { const y = Math.round(lerp(hz + 22, H - BAR - 8, fore)); return { kind, x: Math.round(m + at * sp), y, w: Math.max(7, Math.round(across * kw * 0.5 * (1 + (y - hz) / (H - hz)))), seed: 700 + i }; })
+    .filter((_, i) => !narrow || i % 2 === 0).sort((a, b) => a.y - b.y);
+  for (const k of rocks) stood.kept(k.y, () => stone(w, k.kind, k.x, k.y, k.w, k.seed), true);
+  for (let i = 0; i < (narrow ? 5 : 9); i++) { // mushrooms here and there, but none that a stone would hide
+    const x = Math.round(R(10, VW - 10)), y = Math.round(lerp(hz + 26, H - BAR - 8, r())), big = 0.8 + r() * 0.7;
+    if (!rocks.some((k) => y <= k.y && y > k.y - k.w * RISE[k.kind] - 4 && Math.abs(x - k.x) < k.w / 2 + 8)) tuft(w, x, y, 300 + i, [GLOW, GLOW, INK.pink, INK.gold][i % 4], big);
+  }
   fairy(w, gx, gy, rx, 3, LIGHT.phos.mid, 2); RING.wlit = ringLit(gx, gy, rx, 3, 2); lit.push(RING.wlit);
   for (let i = 0; i < VW / 12; i++) w.dot(r() * VW, hz - 70 + r() * 100, r() < 0.5 ? GLOW : r() < 0.6 ? INK.gold : INK.pink, 0.9);
   // the names of the nodes, on slips over the crowns at two heights
@@ -332,7 +422,7 @@ function plantWhole() {
 
 // Up close: the row you walk along, one tree to a stride.
 function plantClose() {
-  const t0 = performance.now(), { s, VW, H, g1, g2, g3, WW, FW, tall, xs } = S, r = rng(53 * 4 + 1), R = (a, b) => a + (b - a) * r();
+  const t0 = performance.now(), { s, VW, H, g1, g2, g3, lead, WW, FW, tall, xs } = S, r = rng(53 * 4 + 1), R = (a, b) => a + (b - a) * r();
   const far = new Plate(FW, H), nf = Math.round(FW / 69);
   for (let i = 0; i < nf; i++) {
     const x = ((i + R(0.15, 0.85)) / nf) * FW, K = Math.round(R(120, 175) * tall), gy = g1 + Math.round(R(0, 5));
@@ -374,6 +464,9 @@ function plantClose() {
     if (xs.some((sx) => Math.abs(sx - x) < 34) || Math.abs(gx - x) < 48) continue;
     stood(skeleton('sapling', 900 + i), { x: Math.round(x), gy: Math.round(lerp(g2 + 16, g3 + 4, r())), K: Math.round(R(44, 104)), ...[HUSH.low, HUSH.rose, HUSH.low, HUSH.gold][i % 4] });
   }
+  // the stones, the far ones first, each giving way to whatever already stands nearer
+  STONES.map(([kind, at, fore, across], i) => ({ kind, x: Math.round(lead + at * GAP), gy: Math.round(lerp(g2 - 4, g3 + 3, fore)), w: Math.round(across * tall * lerp(0.62, 1, fore)), seed: 700 + i }))
+    .sort((a, b) => a.gy - b.gy).forEach((k) => stood.kept(k.gy, () => stone(near, k.kind, k.x, k.gy, k.w, k.seed), true));
   for (let i = 0; i < WW * 1.2; i++) { const x = r() * WW, h = 1 + r() * 5; near.line(x, g3 + 12 * r(), x + (r() - 0.5) * 3, g3 + 12 * r() - h, r() < 0.2 ? INK.phos : CORD, 0.9); }
   for (let i = 0; i < WW / 17; i++) near.dot(r() * WW, g1 - 30 + r() * (g3 - g1 + 30), r() < 0.5 ? GLOW : r() < 0.6 ? INK.gold : INK.pink, 0.9);
 
@@ -399,16 +492,21 @@ const motes = () => (MOTES = MOTES || import('/kit/motes/studies/spirits/spirit.
 // one tree and in front of another.
 function standing(w, top, bottom, front, blocks) {
   const W = w.w;
-  return (sk, o) => {
+  const kept = (gy, fn, behind) => { // whatever fn draws stands at gy; with behind, none of it lands where something nearer already stands
     w.dot = function (x, y, col, a = 1) {
       x = Math.round(x); y = Math.round(y);
       const k = x >= 0 && x < W && y >= top && y < bottom ? (y - top) * W + x : -1, was = k < 0 ? null : this.c[y * W + x];
+      if (behind && k >= 0 && front[k] > gy - top) return;
       Plate.prototype.dot.call(this, x, y, col, a);
-      if (k >= 0 && (a >= 1 || this.c[y * W + x] !== was) && front[k] < o.gy - top) front[k] = o.gy - top;
+      if (k >= 0 && (a >= 1 || this.c[y * W + x] !== was) && front[k] < gy - top) front[k] = gy - top;
     };
-    draw(w, sk, o); delete w.dot;
+    fn(); delete w.dot;
+  };
+  const stood = (sk, o) => {
+    kept(o.gy, () => draw(w, sk, o));
     for (const st of sk.stems) if (!st.t0) blocks.push({ x: o.x + st.tx(0) * o.K, y: o.gy - top, w: st.tw(0.01) * o.K });
   };
+  return Object.assign(stood, { kept });
 }
 // A piece of the ground's band, its corner at (ox, oy) on it, drawn on in the band's own measure: a dot is left out
 // where something nearer stands. near is how near the drawer is; with none, a dot lies where it falls.
