@@ -153,7 +153,7 @@ function fairy(p, x, gy, rx, ry, ink, mid) { // a ring of them on the ground, th
 // STONES: the kind, where along the row (in trees: 4.5 is midway between the fifth and the sixth), how near
 // (0 at the back, 1 in front), and how many dots across it is up close. A narrow window far off has every other one.
 const STONES = [
-  ['sprout', 5.5, 0.6, 100], ['low', 0.42, 0.3, 64], ['holed', 9.45, 0.7, 70], ['block', 1.55, 0.95, 90], ['tall', 6.45, 0.45, 42], ['low', 3.4, 0.7, 48],
+  ['sprout', 5.5, 0.4, 60], ['low', 0.42, 0.3, 64], ['holed', 9.45, 0.7, 70], ['block', 1.55, 0.95, 90], ['tall', 6.45, 0.45, 42], ['low', 3.4, 0.7, 48],
   ['low', 8.5, 0.25, 74], ['low', 4.52, 0.85, 56], ['block', 10.5, 0.35, 96], ['tall', 2.5, 0.45, 40], ['block', 12.45, 0.55, 68], ['low', 11.4, 0.75, 54],
 ];
 const SHAPES = { // corners from the left foot over the top to the right foot: across from -0.5 to 0.5, and up, in widths
@@ -164,7 +164,7 @@ const SHAPES = { // corners from the left foot over the top to the right foot: a
 };
 SHAPES.sprout = SHAPES.block;
 const RISE = { low: 0.33, block: 0.55, sprout: 0.55, tall: 1.9, holed: 1 }; // how tall each stands, in widths
-const GRANITE = [INK.deep, INK.rule, INK.fog, INK.dim, INK.text], MOSSED = [INK.cedar, INK.bmoss], LEAF = [INK.cedar, INK.bmoss, INK.moss, GLOW], SEED = [INK.deep, INK.bgold, INK.gold, INK.paper];
+const GRANITE = [INK.deep, INK.rule, INK.fog, INK.dim, INK.text], MOSSED = [INK.cedar, INK.bmoss], LEAF = [INK.lift, INK.cedar, INK.bmoss, INK.moss], SEED = [INK.deep, INK.soil, INK.bgold, INK.gold]; // the leaves stop short of the inks that glow, and the seed keeps a few dots of gold: the sprout is found, not shown
 const speck = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function toned(p, x, y, ramp, t) { // a tone from 0 to 1 on a ramp of inks, dithered between the two nearest
   const k = ramp.length - 1, v = clamp(t) * k, lo = Math.min(k - 1, Math.floor(v));
