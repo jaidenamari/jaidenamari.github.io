@@ -121,7 +121,8 @@ article img { max-width: 100%; }
 article ul.plain { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; font: 13px Cozette, ui-monospace, monospace; }
 article ul.plain li { border: 1px solid var(--lo); padding: 2px 8px; color: var(--hi); }
 article ul.elsewhere { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 14px 26px; font: 13px Cozette, ui-monospace, monospace; }
-article ul.elsewhere a { display: grid; justify-items: center; gap: 7px; text-decoration: none; }
-article ul.elsewhere a:is(:hover, :focus-visible) { color: var(--paper); }
+article ul.elsewhere a { display: grid; justify-items: center; gap: 7px; text-decoration: none; --shade: var(--lo); }
+@supports (color: color-mix(in srgb, red 50%, blue)) { article ul.elsewhere a { --shade: color-mix(in srgb, currentColor 58%, var(--deep)); } }
+article ul.elsewhere a:is(:hover, :focus-visible) { color: var(--text); }
 article ul.elsewhere svg { display: block; }
 @media (max-width: 700px) { article header h1 { font-size: 30px; } }
