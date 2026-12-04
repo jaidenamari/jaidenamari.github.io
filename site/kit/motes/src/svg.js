@@ -18,10 +18,11 @@ export function runs(plate) {
 }
 
 // `s` is how many pixels a dot is shown at; the drawing itself is in dots. A title makes it an image with a name.
+// With none it is decoration: an image nobody named is worse than no image to someone listening to the page.
 export function svg(plate, { s = 1, title = '' } = {}) {
   const paths = [...runs(plate)].map(([col, list]) =>
     `<path fill="${escape(col)}" d="${list.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join('')}"/>`).join('');
-  const name = title ? `<title>${escape(title)}</title>` : '';
+  const name = title ? `role="img"><title>${escape(title)}</title>` : 'aria-hidden="true">';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${plate.w * s}" height="${plate.h * s}" viewBox="0 0 ${plate.w} ${plate.h}" ` +
-    `shape-rendering="crispEdges" role="img">${name}${paths}</svg>`;
+    `shape-rendering="crispEdges" ${name}${paths}</svg>`;
 }
