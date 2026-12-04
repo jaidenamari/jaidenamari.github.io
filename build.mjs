@@ -175,7 +175,12 @@ const page = ({ path, title, says, thing, as }) => `<!doctype html>
 <meta property="og:title" content="${esc(thing ? thing.title : SITE.title)}">
 <meta property="og:description" content="${esc(says || SITE.about)}">
 <meta property="og:type" content="${thing && thing.stamp ? 'article' : 'website'}">${thing && thing.cover ? `
-<meta property="og:image" content="${SITE.url}${esc(thing.cover)}">` : ''}
+<meta property="og:image" content="${SITE.url}${esc(thing.cover)}">` : `
+<meta property="og:image" content="${SITE.url}/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The front of the site: a grove of birches at night under a crescent moon, drawn in dots, with six named places among the trees.">`}
+<meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/atom+xml" title="${esc(SITE.name)}" href="/feed.xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/icon.png">
@@ -246,6 +251,7 @@ pngs.forEach((png, i) => {
 });
 writeFileSync(out('favicon.ico'), Buffer.concat([dir, ...pngs]));
 copyFileSync(src('site/icons/moon-512.png'), out('icon.png'));
+copyFileSync(src('site/icons/card.png'), out('card.png')); // what a pasted link shows where a page has no cover of its own
 
 console.log(PLACES.map((p) => `~/${p.id}  (tree ${p.tree}, ${p.touch || p.light})\n${things.get(p.id).map((t) => `    ${t.path}`).join('\n')}`).join('\n'));
 console.log(`${pages.size + 1} pages, ${posts.length} posts in the feed, ${used.size} pictures`);
