@@ -8,7 +8,6 @@ skills: [Security, Full-Stack, API, DevOps, Cyber, Garden, Cook, Hike, Forage, E
 links:
   github: https://github.com/jaidenamari
   bluesky: https://bsky.app/profile/imspriggan.bsky.social
-  linkedin: https://www.linkedin.com/in/jaidenamari/
   youtube: https://youtube.com/@oxspriggan
 ---
 
