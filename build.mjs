@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import matter from 'gray-matter';
 import { marked } from 'marked';
 import hljs from 'highlight.js';
+import { Plate } from './site/kit/motes/src/plate.js';
+import { svg } from './site/kit/motes/src/svg.js';
+import { MARKS } from './site/icons/marks.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (...p) => join(here, ...p), out = (...p) => join(here, 'dist', ...p);
@@ -95,10 +98,13 @@ for (const { id, data, content } of mds('content/projects').sort((a, b) => (a.da
 <p>${count(posts.length, 'post')} since ${spoken(first.date)}; the latest is <a href="${last.path}">${esc(last.title)}</a>, ${spoken(last.date)}.
 ${most.length ? `Mostly about ${most.map(esc).join(', ')}.` : ''}${made ? ` ${count(made, 'project')} in <a href="/projects/">~/projects</a>.` : ''}
 New posts come by feed as well: give a reader <code>${SITE.url}/feed.xml</code>.</p>\n` : '';
+  // A link's mark, when site/icons/marks.js has one for its name: its rows on a plate, written out two pixels to a dot.
+  // The ink is currentColor, so it takes the link's colour; it has no title, since the word beside it is the name.
+  const mark = (name) => { const p = new Plate(16, 16); (MARKS[name] || []).forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && p.dot(x, y, 'currentColor'))); return MARKS[name] ? svg(p, { s: 2 }) : ''; };
   things.get('about').push({ id: 'whoami', file: 'whoami', path: '/about/whoami/', title: String(data.name), note: '', when: `@${data.handle}`, tags: low(skills),
     about: [`@${data.handle}`, data.id].filter(Boolean).join(' · '), opening: skills.join(' · '), text: content,
     html: `${marked.parse(content)}<ul class="plain">${skills.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>\n${hereNow}<h2>Elsewhere</h2>
-<p>${Object.entries(data.links || {}).map(([k, v]) => `<a href="${esc(v)}" rel="me">${esc(k)}</a>`).join(' · ')}</p>\n` });
+<ul class="elsewhere">${Object.entries(data.links || {}).map(([k, v]) => `<li><a href="${esc(v)}" rel="me">${mark(k)}${esc(k)}</a></li>`).join('')}</ul>\n` });
 }
 const all = PLACES.flatMap((p) => things.get(p.id).map((t) => Object.assign(t, { place: p })));
 
