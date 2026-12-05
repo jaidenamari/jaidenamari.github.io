@@ -93,8 +93,10 @@ for (const { id, data, content } of mds('content/projects').sort((a, b) => (a.da
     html: marked.parse(content) + (data.url ? `<p><a href="${esc(data.url)}">${esc(data.url.replace(/^https?:\/\//, ''))}</a></p>\n` : '') });
 }
 
+let atprotoDid = '';
 { // whoami: content/about.md, and a few lines counted from what is here
   const { data, content } = matter(readFileSync(src('content/about.md'), 'utf8'));
+  if (data.id) atprotoDid = String(data.id);
   const skills = data.skills || [], first = posts[posts.length - 1], last = posts[0], n = new Map();
   for (const p of posts) for (const t of p.tags) n.set(t, (n.get(t) || 0) + 1);
   const most = [...n].filter(([, k]) => k > 1).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(([t]) => t); // a tag on one post says little
@@ -243,6 +245,8 @@ ${t.tags.map((tag) => `<category term="${esc(tag)}"/>`).join('')}
 `);
 // What the terminal's grep reads: every thing's source, by address. Brought only when something is searched.
 put('/grep.json', JSON.stringify(Object.fromEntries(all.map((t) => [t.path, t.text.trim()]))));
+if (!atprotoDid.startsWith('did:')) throw new Error(`content/about.md: id must be a did:, got ${JSON.stringify(atprotoDid)}`);
+put('/.well-known/atproto-did', `${atprotoDid}\n`); // Bluesky handle proof, from whoami's id
 
 for (const f of ['grove.js', 'grove.css']) copyFileSync(src('site', f), out(f));
 cpSync(src('site/kit'), out('kit'), { recursive: true });
